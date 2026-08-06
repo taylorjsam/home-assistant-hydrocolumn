@@ -87,6 +87,9 @@ def test_dashboard_uses_resolved_renamed_entities_and_valid_yaml() -> None:
         "Nutrients",
         "History & Usage",
     ]
+    assert all(view["type"] == "sections" for view in dashboard["views"])
+    assert all(view["theme"] == "hydrocolumn" for view in dashboard["views"])
+    assert [node for node in _walk(dashboard) if node.get("type") == "heading"]
     assert "REPLACE" not in text
     assert f"{device_id}_" not in text
     assert "sensor.renamed_" in text

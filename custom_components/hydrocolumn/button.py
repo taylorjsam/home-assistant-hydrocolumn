@@ -41,8 +41,10 @@ class HydroColumnExportDashboardButton(HydroColumnEntity, ButtonEntity):
                 "```yaml\n"
                 f"{registration_block(self.hass, device_id, device_name, destination)}"
                 "\n```\n\n"
-                "The dashboard uses built-in cards. Optional `card-mod` styling applies the "
-                "HydroColumn palette when card-mod is installed."
+                "The dashboard uses built-in cards in Home Assistant's grouped sections "
+                "layout. For HydroColumn's dark-forest palette, copy `hydrocolumn-theme.yaml` "
+                "into `config/themes/` — the views set `theme: hydrocolumn` and apply it "
+                "automatically. Optional `card-mod` styling is also embedded for card-mod users."
             ),
             title=f"{device_name} dashboard exported",
         )
