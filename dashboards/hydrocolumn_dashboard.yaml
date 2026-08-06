@@ -1,0 +1,35 @@
+# Manual fallback only. Use the integration's Export dashboard button to replace
+# every REPLACE_ placeholder with registered entity IDs from your HA instance.
+title: HydroColumn
+views:
+  - title: Overview
+    path: overview
+    icon: mdi:sprout
+    cards:
+      - type: tile
+        entity: sensor.REPLACE_hydrocolumn_ec
+        name: EC
+      - type: tile
+        entity: sensor.REPLACE_hydrocolumn_ph
+        name: pH
+      - type: tile
+        entity: switch.REPLACE_hydrocolumn_battery_backup_mode
+        name: Battery backup mode
+  - title: Nutrients
+    path: nutrients
+    icon: mdi:bottle-tonic-plus-outline
+    cards:
+      - type: gauge
+        entity: sensor.REPLACE_hydrocolumn_micro_remaining_percentage
+        name: Micro
+        min: 0
+        max: 100
+  - title: History & Usage
+    path: history
+    icon: mdi:chart-line
+    cards:
+      - type: history-graph
+        hours_to_show: 24
+        entities:
+          - sensor.REPLACE_hydrocolumn_ec
+          - sensor.REPLACE_hydrocolumn_ph

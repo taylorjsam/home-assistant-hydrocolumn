@@ -1,0 +1,65 @@
+{
+  "title": "HydroColumn",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to HydroColumn",
+        "description": "Enter the local controller URL and a permanent API token from HydroColumn Settings → API Access. Firmware {minimum_firmware} or newer is required.",
+        "data": {
+          "base_url": "Controller address (IP, hostname, or URL)",
+          "api_key": "API token"
+        }
+      },
+      "zeroconf_confirm": {
+        "title": "Set up discovered HydroColumn",
+        "description": "Enter the permanent API token for the discovered controller. Firmware {minimum_firmware} or newer is required.",
+        "data": {
+          "base_url": "Controller address (IP, hostname, or URL)",
+          "api_key": "API token"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Replace HydroColumn API token",
+        "description": "Create or retrieve a permanent token in HydroColumn Settings → API Access and enter it here.",
+        "data": {
+          "api_key": "API token"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure HydroColumn",
+        "description": "Change the controller URL. Leave the API token blank to keep the current token.",
+        "data": {
+          "base_url": "Controller address (IP, hostname, or URL)",
+          "api_key": "Replacement API token (optional)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to the HydroColumn controller.",
+      "invalid_auth": "The controller rejected this API token.",
+      "invalid_url": "Enter the root http or https URL for the controller.",
+      "unsupported_firmware": "This controller firmware does not expose the required Home Assistant API fields.",
+      "wrong_device": "The credentials or address belong to a different HydroColumn controller.",
+      "unknown": "An unexpected error occurred. Check the Home Assistant logs."
+    },
+    "abort": {
+      "already_configured": "This HydroColumn controller is already configured.",
+      "not_hydrocolumn": "The discovered HTTP service was not a HydroColumn controller.",
+      "reauth_successful": "The HydroColumn API token was updated.",
+      "reconfigure_successful": "The HydroColumn connection was updated.",
+      "wrong_device": "The selected controller does not match this configuration entry.",
+      "unknown": "The configuration entry is no longer available."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HydroColumn polling",
+        "description": "Live sensor and status requests are serialized. Config remains on a 10-minute cadence and usage on a 30-minute cadence.",
+        "data": {
+          "scan_interval_seconds": "Live polling interval (seconds)"
+        }
+      }
+    }
+  }
+}
