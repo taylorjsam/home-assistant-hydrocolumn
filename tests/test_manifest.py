@@ -21,7 +21,7 @@ def test_manifest_and_package_versions_match() -> None:
     assert manifest["version"] == project["project"]["version"] == "0.1.0b0"
     assert manifest["iot_class"] == "local_polling"
     assert manifest["config_flow"] is True
-    assert hacs["domains"] == [DOMAIN]
+    assert set(hacs) == {"name", "homeassistant", "render_readme"}
     assert hacs["homeassistant"] == "2026.6.0"
 
 
