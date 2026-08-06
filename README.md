@@ -92,26 +92,28 @@ stable YAML file under `config/dashboards/` with the installation's current
 entity IDs and creates a persistent notification containing the exact
 `configuration.yaml` registration block.
 
-The generated dashboard uses Home Assistant's grouped **sections** layout with
-labelled headings, so related cards stay aligned in tidy panels instead of the
-default free-floating masonry. It has three views:
+The generated dashboard has two views, laid out with Home Assistant's grouped
+**sections**:
 
-- **Overview** — a status banner and *Live status*, *Reservoir*, *Automation*,
-  and *Outputs* panels covering live chemistry/environment metrics, the
-  reservoir, output intent, and the three supported controls
-- **Nutrients** — *Nutrient reserves* gauges, *Remaining volume*, and
-  *Dosing channels* status
-- **History & Usage** — seven-day statistics, 24-hour rollups, and Logbook events
+- **At a glance** — a status banner, five live-metric tiles (EC, pH, water/air
+  temperature, humidity) each with a sparkline and 24-hour range, a reservoir
+  summary, the nutrient bottles as refill-aware level bars, and the system
+  status chips (grow light, circulation, dosing, flood, the three controls, and
+  the dosing pumps)
+- **Details** — per-metric history charts (EC, pH, temperature, humidity,
+  reservoir) plus 24-hour usage and a controller summary
 
-It uses only built-in cards and renders without any frontend dependencies.
+The sparkline tiles, level bars, and history charts are rendered by three small
+Lovelace cards (`hydrocolumn-stat`, `hydrocolumn-bars`, `hydrocolumn-chart`) that
+**ship with the integration and load themselves** — there is no HACS package or
+dashboard resource to install. They only read entity state and Home Assistant
+Recorder history; they never contact the controller. Every other card is a
+Home Assistant built-in.
 
 To match HydroColumn's dark-forest look, copy the bundled theme
 [`hydrocolumn-theme.yaml`](custom_components/hydrocolumn/dashboards/hydrocolumn-theme.yaml)
-into `config/themes/` (the views already set `theme: hydrocolumn`, so it applies
-automatically once installed — no custom cards needed). The exported file also
-embeds optional `card-mod` styles for anyone who prefers card-mod over the theme.
-Both use the same palette: `#253828` panels, `#3A5C3A` borders, `#8FC88A`
-headings, and the project status colours.
+into `config/themes/` — the views set `theme: hydrocolumn`, so the palette applies
+automatically once the theme is installed.
 
 The export button overwrites the same deterministic file when run again. It
 never edits `configuration.yaml` and omits cards for entities that are disabled

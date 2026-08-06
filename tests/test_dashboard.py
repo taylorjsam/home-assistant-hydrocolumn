@@ -10,7 +10,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.hydrocolumn.const import DOMAIN, SOLUTION_ROLES
 from custom_components.hydrocolumn.dashboard import (
-    CARD_STYLE,
     build_dashboard_text,
     dashboard_filename,
     dashboard_registration_key,
@@ -39,7 +38,9 @@ def _entity_map(device_id: str) -> dict[str, str]:
         "grow_light_output_intent",
         "circulation_output_intent",
         "dosing_phase",
+        "automatic_dosing_ready",
         "automatic_dosing_hold_reason",
+        "chemistry_sample_state",
         "water_used_24h",
         "water_added_24h",
         "reservoir_refills_24h",
@@ -82,21 +83,23 @@ def test_dashboard_uses_resolved_renamed_entities_and_valid_yaml() -> None:
     dashboard = yaml.safe_load(text)
 
     assert dashboard["title"] == "Kitchen: HydroColumn #1"
-    assert [view["title"] for view in dashboard["views"]] == [
-        "Overview",
-        "Nutrients",
-        "History & Usage",
-    ]
+    assert [view["title"] for view in dashboard["views"]] == ["At a glance", "Details"]
     assert all(view["type"] == "sections" for view in dashboard["views"])
     assert all(view["theme"] == "hydrocolumn" for view in dashboard["views"])
     assert [node for node in _walk(dashboard) if node.get("type") == "heading"]
     assert "REPLACE" not in text
     assert f"{device_id}_" not in text
     assert "sensor.renamed_" in text
-    assert "custom:" not in text
-    styled_cards = [node for node in _walk(dashboard) if "card_mod" in node]
-    assert styled_cards
-    assert all(node["card_mod"]["style"] == CARD_STYLE for node in styled_cards)
+
+    # The only custom cards are the ones the integration bundles itself; there is
+    # no third-party (HACS) frontend dependency.
+    custom_types = [
+        node["type"]
+        for node in _walk(dashboard)
+        if isinstance(node, dict) and str(node.get("type", "")).startswith("custom:")
+    ]
+    assert custom_types
+    assert all(card_type.startswith("custom:hydrocolumn-") for card_type in custom_types)
 
     confirmations = [
         node["tap_action"]["confirmation"]["text"]

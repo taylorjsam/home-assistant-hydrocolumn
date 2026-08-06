@@ -17,6 +17,10 @@ HydroColumn controllers.
 - Relay state is output intent, not observed physical device state.
 - Dashboard exports resolve entity IDs from stable unique IDs at export time,
   omit unresolved entities, and never edit Home Assistant configuration files.
+- The dashboard may use the integration's own bundled `hydrocolumn-*` Lovelace
+  cards (served and injected by the integration itself) but must not depend on
+  any third-party (HACS) frontend card. Those cards render only entity state and
+  Recorder history — they never contact the controller.
 
 ## Release
 

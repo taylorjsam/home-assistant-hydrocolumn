@@ -1,6 +1,7 @@
 {
   "domain": "hydrocolumn",
   "name": "HydroColumn",
+  "after_dependencies": ["frontend", "http"],
   "codeowners": ["@taylorjsam"],
   "config_flow": true,
   "documentation": "https://github.com/taylorjsam/home-assistant-hydrocolumn#readme",
