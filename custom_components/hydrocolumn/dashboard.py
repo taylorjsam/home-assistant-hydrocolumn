@@ -17,26 +17,24 @@ from .const import DOMAIN, SOLUTION_ROLES
 
 DASHBOARD_THEME = "hydrocolumn"
 
-CARD_STYLE = """ha-card {
-  background: #253828;
-  border: 1px solid #3A5C3A;
-  border-radius: 14px;
-  color: #C4DFC4;
-  box-shadow: none;
+# Colorblind-validated series hues, reused by the bundled hydrocolumn-* cards so
+# each metric keeps a stable identity colour on the dark forest surface.
+COLOR_EC = "#46AE58"
+COLOR_PH = "#1F9E8C"
+COLOR_WATER = "#2E86C4"
+COLOR_AIR = "#C6841F"
+COLOR_HUMIDITY = "#2E86C4"
+COLOR_RESERVOIR = "#3FA7DE"
+
+# Nutrient bottle identity colours (role dot only; the bar fill is severity-based).
+# These match the General Hydroponics Flora series colours the controller uses.
+SOLUTION_COLORS = {
+    "micro": "#8E24AA",  # FloraMicro
+    "gro": "#43A047",  # FloraGro
+    "bloom": "#FF4FA3",  # FloraBloom
+    "ph_down": "#FF6D00",  # pH Down
+    "ph_up": "#2979FF",  # pH Up
 }
-ha-card .card-header,
-ha-card h1, ha-card h2, ha-card h3 {
-  color: #8FC88A;
-  letter-spacing: 0.01em;
-}
-"""
-
-
-def _styled(card: dict[str, Any]) -> dict[str, Any]:
-    """Add optional card-mod styling without making it a hard dependency."""
-
-    card["card_mod"] = {"style": CARD_STYLE}
-    return card
 
 
 def _slugify(value: str) -> str:
@@ -80,11 +78,105 @@ def _tile(
             "action": "toggle",
             "confirmation": {"text": confirmation},
         }
-    return _styled(card)
+    return card
 
 
 def _cards(*cards: dict[str, Any] | None) -> list[dict[str, Any]]:
     return [card for card in cards if card is not None]
+
+
+def _entities_card(
+    title: str | None,
+    rows: list[tuple[str | None, str]],
+) -> dict[str, Any] | None:
+    entities = [{"entity": eid, "name": name} for eid, name in rows if eid]
+    if not entities:
+        return None
+    card: dict[str, Any] = {
+        "type": "entities",
+        "entities": entities,
+        "show_header_toggle": False,
+    }
+    if title:
+        card["title"] = title
+    return card
+
+
+def _stat(
+    entity_id: str | None,
+    name: str,
+    *,
+    digits: int,
+    color: str,
+) -> dict[str, Any] | None:
+    """A bundled hydrocolumn-stat card (big value, sparkline, 24h range)."""
+
+    if not entity_id:
+        return None
+    return {
+        "type": "custom:hydrocolumn-stat",
+        "entity": entity_id,
+        "name": name,
+        "digits": digits,
+        "color": color,
+        "hours": 24,
+    }
+
+
+def _chart(
+    title: str,
+    series: list[tuple[str | None, str, str]],
+    *,
+    hours: int = 24,
+) -> dict[str, Any] | None:
+    """A bundled hydrocolumn-chart card over one or more resolved entities."""
+
+    resolved = [
+        {"entity": eid, "name": name, "color": color}
+        for eid, name, color in series
+        if eid
+    ]
+    if not resolved:
+        return None
+    return {
+        "type": "custom:hydrocolumn-chart",
+        "title": title,
+        "hours": hours,
+        "series": resolved,
+    }
+
+
+def _bars(
+    rows: list[tuple[str | None, str | None, str, str]],
+    *,
+    title: str | None = None,
+    aux: str | None = None,
+    low: int = 20,
+    warn: int = 30,
+) -> dict[str, Any] | None:
+    """A bundled hydrocolumn-bars card (severity-coloured level bars)."""
+
+    bars: list[dict[str, Any]] = []
+    for value, secondary, name, color in rows:
+        if not value:
+            continue
+        bar: dict[str, Any] = {"value": value, "name": name, "color": color}
+        if secondary:
+            bar["secondary"] = secondary
+        bars.append(bar)
+    if not bars:
+        return None
+    card: dict[str, Any] = {
+        "type": "custom:hydrocolumn-bars",
+        "low": low,
+        "warn": warn,
+        "bars": bars,
+    }
+    if title:
+        card["title"] = title
+    if aux:
+        card["aux"] = aux
+    return card
 
 
 def _heading(title: str, icon: str | None = None) -> dict[str, Any]:
@@ -118,17 +210,41 @@ def _panel(
     return {"type": "grid", "cards": [_heading(title, icon), *content]}
 
 
+def _section(card: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Wrap a single self-titled card as its own dashboard section."""
+
+    return {"type": "grid", "cards": [card]} if card else None
+
+
 def build_dashboard_config(
     device_id: str,
     device_name: str,
     entities: dict[str, str],
 ) -> dict[str, Any]:
-    """Build a three-view, section-based dashboard from resolved entity IDs."""
+    """Build the two-view HydroColumn dashboard from resolved entity IDs.
+
+    Every card is backed by a real registered entity. The ``hydrocolumn-*``
+    cards are bundled with the integration (no third-party dependency); all
+    other cards are Home Assistant built-ins.
+    """
 
     def field(key: str) -> str | None:
         return _entity(entities, device_id, key)
 
-    # -- Overview -------------------------------------------------------------
+    battery_confirm = (
+        "Change Battery Backup Mode? This changes lighting, dosing, and the "
+        "circulation schedule."
+    )
+    nutrient_confirm = (
+        "Change nutrient automatic dosing? Enabling may run commissioned pumps "
+        "after the controller completes its safety refresh."
+    )
+    ph_confirm = (
+        "Change pH automatic dosing? Enabling may run commissioned correction "
+        "pumps after the controller completes its safety refresh."
+    )
+
+    # ---- At a glance --------------------------------------------------------
     controller_status = field("controller_status")
     status_template = f"""{{% set status = states({json.dumps(controller_status or "")}) %}}
 {{% if status == 'fault' %}}
@@ -141,274 +257,144 @@ def build_dashboard_config(
 🟢 System monitoring is normal.
 {{% endif %}}
 """
-    metric_tiles = _cards(
-        _tile(field("ec"), "EC", color="light-green"),
-        _tile(field("ph"), "pH", color="teal"),
-        _tile(field("water_temperature"), "Water temp", color="light-blue"),
-        _tile(field("air_temperature"), "Air temp", color="orange"),
-        _tile(field("air_humidity"), "Air humidity", color="cyan"),
-        _tile(field("chemistry_sample_fresh"), "Chemistry", color="green"),
+    status_card = (
+        {"type": "markdown", "content": status_template} if controller_status else None
+    )
+
+    stat_cards = _cards(
+        _stat(field("ec"), "EC", digits=2, color=COLOR_EC),
+        _stat(field("ph"), "pH", digits=2, color=COLOR_PH),
+        _stat(field("water_temperature"), "Water temp", digits=1, color=COLOR_WATER),
+        _stat(field("air_temperature"), "Air temp", digits=1, color=COLOR_AIR),
+        _stat(field("air_humidity"), "Humidity", digits=1, color=COLOR_HUMIDITY),
     )
     live_panel = _panel(
         "Live status",
         "mdi:leaf",
-        _styled({"type": "markdown", "content": status_template}),
-        _grid(metric_tiles, 2) if metric_tiles else None,
+        status_card,
+        _grid(stat_cards, len(stat_cards)) if stat_cards else None,
     )
 
-    reservoir_gauge = None
-    if reservoir_pct := field("reservoir_level"):
-        reservoir_gauge = _styled(
-            {
-                "type": "gauge",
-                "entity": reservoir_pct,
-                "name": "Reservoir",
-                "needle": True,
-                "min": 0,
-                "max": 100,
-                "severity": {"red": 0, "yellow": 25, "green": 30},
-            }
-        )
-    reservoir_tiles = _cards(
-        _tile(field("reservoir_volume"), "Reservoir volume", color="light-blue"),
-        _tile(field("flood"), "Flood sensor"),
-        _tile(field("low_water"), "Low water"),
-        _tile(field("water_level_sensor_fault"), "Level sensor"),
+    reservoir_inner = _cards(
+        _stat(field("reservoir_level"), "Reservoir level", digits=1, color=COLOR_RESERVOIR),
+        _entities_card(
+            None,
+            [
+                (field("reservoir_volume"), "Volume"),
+                (field("reservoir_refills_24h"), "Refills (24h)"),
+                (field("main_pump_runtime_24h"), "Circulation runtime (24h)"),
+            ],
+        ),
     )
     reservoir_panel = _panel(
         "Reservoir",
         "mdi:cup-water-outline",
-        reservoir_gauge,
-        _grid(reservoir_tiles, 2) if reservoir_tiles else None,
+        _grid(reservoir_inner, len(reservoir_inner)) if reservoir_inner else None,
     )
 
-    control_tiles = _cards(
-        _tile(
-            field("battery_backup_mode"),
-            "Battery backup mode",
-            confirmation=(
-                "Change Battery Backup Mode? This changes lighting, dosing, and the "
-                "circulation schedule."
-            ),
-        ),
-        _tile(
-            field("nutrient_dosing_enabled"),
-            "Nutrient auto dosing",
-            confirmation=(
-                "Change nutrient automatic dosing? Enabling may run commissioned pumps "
-                "after the controller completes its safety refresh."
-            ),
-        ),
-        _tile(
-            field("ph_dosing_enabled"),
-            "pH auto dosing",
-            confirmation=(
-                "Change pH automatic dosing? Enabling may run commissioned correction "
-                "pumps after the controller completes its safety refresh."
-            ),
-        ),
-    )
-    automation_panel = _panel(
-        "Automation",
-        "mdi:cog-outline",
-        _grid(control_tiles, 1) if control_tiles else None,
+    bottle_rows = [
+        (
+            field(f"solution_{role}_percentage"),
+            field(f"solution_{role}_remaining"),
+            label,
+            SOLUTION_COLORS.get(role, COLOR_EC),
+        )
+        for role, label in SOLUTION_ROLES
+    ]
+    nutrient_panel = _section(
+        _bars(bottle_rows, title="Nutrient reserves", aux="low < 20%")
     )
 
-    output_tiles = _cards(
+    chip_tiles = _cards(
         _tile(field("grow_light_output_intent"), "Grow light", color="amber"),
         _tile(field("circulation_output_intent"), "Circulation", color="light-blue"),
-        _tile(field("dosing_phase"), "Dosing phase"),
-        _tile(field("automatic_dosing_hold_reason"), "Auto dosing"),
+        _tile(field("automatic_dosing_ready"), "Auto dosing", color="green"),
+        _tile(field("chemistry_sample_fresh"), "Chemistry", color="teal"),
+        _tile(field("battery_backup_mode"), "Battery backup", confirmation=battery_confirm),
+        _tile(field("nutrient_dosing_enabled"), "Nutrient dosing", confirmation=nutrient_confirm),
+        _tile(field("ph_dosing_enabled"), "pH dosing", confirmation=ph_confirm),
+        _tile(field("flood"), "Flood"),
     )
-    output_panel = _panel(
-        "Outputs",
-        "mdi:export",
-        _grid(output_tiles, 2) if output_tiles else None,
-    )
-
-    overview_sections = _cards(
-        live_panel, reservoir_panel, automation_panel, output_panel
-    )
-
-    # -- Nutrients ------------------------------------------------------------
-    bottle_gauges: list[dict[str, Any]] = []
-    remaining_rows: list[dict[str, str]] = []
-    for role, label in SOLUTION_ROLES:
-        if percent := field(f"solution_{role}_percentage"):
-            bottle_gauges.append(
-                _styled(
-                    {
-                        "type": "gauge",
-                        "entity": percent,
-                        "name": label,
-                        "needle": True,
-                        "min": 0,
-                        "max": 100,
-                        "severity": {"red": 0, "yellow": 20, "green": 30},
-                    }
-                )
-            )
-        if remaining := field(f"solution_{role}_remaining"):
-            remaining_rows.append({"entity": remaining, "name": label})
-    pump_rows = [
-        {"entity": pump, "name": f"Pump {channel}"}
-        for channel in range(1, 6)
-        if (pump := field(f"pump_{channel}_status"))
-    ]
-    nutrient_sections = _cards(
-        _panel(
-            "Nutrient reserves",
-            "mdi:bottle-tonic-plus-outline",
-            _grid(bottle_gauges, 3) if bottle_gauges else None,
-        ),
-        _panel(
-            "Remaining volume",
-            "mdi:cup-water-outline",
-            _styled(
-                {
-                    "type": "entities",
-                    "entities": remaining_rows,
-                    "show_header_toggle": False,
-                }
-            )
-            if remaining_rows
-            else None,
-        ),
-        _panel(
-            "Dosing channels",
-            "mdi:pump",
-            _styled(
-                {
-                    "type": "entities",
-                    "entities": pump_rows,
-                    "show_header_toggle": False,
-                }
-            )
-            if pump_rows
-            else None,
-        ),
+    pump_rows = [(field(f"pump_{channel}_status"), f"Pump {channel}") for channel in range(1, 6)]
+    status_panel = _panel(
+        "System status",
+        "mdi:gauge",
+        _grid(chip_tiles, 4) if chip_tiles else None,
+        _entities_card("Dosing pumps", pump_rows),
     )
 
-    # -- History & Usage ------------------------------------------------------
-    trend_entities = [
-        entity_id
-        for key in (
-            "ec",
-            "ph",
-            "water_temperature",
-            "air_temperature",
-            "air_humidity",
-            "reservoir_level",
-        )
-        if (entity_id := field(key))
-    ]
-    usage_entities = [
-        entity_id
-        for key in (
-            "water_used_24h",
-            "water_added_24h",
-            "reservoir_refills_24h",
-            "automatic_dose_total_24h",
-            "automatic_dose_count_24h",
-            "system_runtime_24h",
-            "light_output_runtime_24h",
-            "main_pump_runtime_24h",
-        )
-        if (entity_id := field(key))
-    ]
-    usage_entities.extend(
-        entity_id
-        for role, _label in SOLUTION_ROLES
-        if (entity_id := field(f"solution_{role}_usage_24h"))
-    )
-    logbook_entities = [
-        entity_id
-        for key in (
-            "active_fault",
-            "battery_backup_mode",
-            "nutrient_dosing_enabled",
-            "ph_dosing_enabled",
-            "grow_light_output_intent",
-            "circulation_output_intent",
-        )
-        if (entity_id := field(key))
-    ]
-    history_sections = _cards(
-        _panel(
-            "Seven-day environment",
-            "mdi:chart-line",
-            _styled(
-                {
-                    "type": "statistics-graph",
-                    "days_to_show": 7,
-                    "chart_type": "line",
-                    "stat_types": ["min", "mean", "max"],
-                    "entities": trend_entities,
-                }
-            )
-            if trend_entities
-            else None,
-        ),
-        _panel(
-            "Last 24 hours",
-            "mdi:calendar-clock",
-            _styled(
-                {
-                    "type": "entities",
-                    "entities": usage_entities,
-                    "show_header_toggle": False,
-                }
-            )
-            if usage_entities
-            else None,
-        ),
-        _panel(
-            "Operational logbook",
-            "mdi:clipboard-text-clock",
-            _styled(
-                {
-                    "type": "logbook",
-                    "hours_to_show": 24,
-                    "entities": logbook_entities,
-                }
-            )
-            if logbook_entities
-            else None,
-        ),
-    )
+    glance_sections = _cards(live_panel, reservoir_panel, nutrient_panel, status_panel)
 
-    def _view(
-        title: str,
-        path: str,
-        icon: str,
-        sections: list[dict[str, Any]],
-    ) -> dict[str, Any]:
-        return {
-            "title": title,
-            "path": path,
-            "icon": icon,
-            "type": "sections",
-            "max_columns": 2,
-            "theme": DASHBOARD_THEME,
-            "sections": sections,
-        }
+    # ---- Details ------------------------------------------------------------
+    detail_sections = _cards(
+        _section(_chart("EC", [(field("ec"), "EC", COLOR_EC)])),
+        _section(_chart("pH", [(field("ph"), "pH", COLOR_PH)])),
+        _section(
+            _chart(
+                "Temperature",
+                [
+                    (field("air_temperature"), "Air", COLOR_AIR),
+                    (field("water_temperature"), "Water", COLOR_WATER),
+                ],
+            )
+        ),
+        _section(_chart("Humidity", [(field("air_humidity"), "RH", COLOR_HUMIDITY)])),
+        _section(
+            _chart("Reservoir level", [(field("reservoir_level"), "Level", COLOR_RESERVOIR)])
+        ),
+        _section(
+            _entities_card(
+                "Last 24 hours",
+                [
+                    (field("automatic_dose_total_24h"), "Auto dose total"),
+                    (field("automatic_dose_count_24h"), "Auto dose count"),
+                    (field("solution_ph_up_usage_24h"), "pH Up dosed"),
+                    (field("solution_ph_down_usage_24h"), "pH Down dosed"),
+                    (field("water_used_24h"), "Water used"),
+                    (field("water_added_24h"), "Water added"),
+                    (field("reservoir_refills_24h"), "Reservoir refills"),
+                    (field("system_runtime_24h"), "System runtime"),
+                ],
+            )
+        ),
+        _section(
+            _entities_card(
+                "Controller",
+                [
+                    (field("controller_status"), "Status"),
+                    (field("chemistry_sample_state"), "Chemistry sample"),
+                    (field("dosing_phase"), "Dosing phase"),
+                    (field("automatic_dosing_ready"), "Auto dosing"),
+                    (field("grow_light_output_intent"), "Grow light"),
+                    (field("light_output_runtime_24h"), "Grow light runtime (24h)"),
+                    (field("circulation_output_intent"), "Circulation"),
+                    (field("main_pump_runtime_24h"), "Circulation runtime (24h)"),
+                ],
+            )
+        ),
+    )
 
     return {
         "title": device_name,
         "views": [
-            _view("Overview", "overview", "mdi:sprout", overview_sections),
-            _view(
-                "Nutrients",
-                "nutrients",
-                "mdi:bottle-tonic-plus-outline",
-                nutrient_sections,
-            ),
-            _view(
-                "History & Usage",
-                "history",
-                "mdi:chart-line",
-                history_sections,
-            ),
+            {
+                "title": "At a glance",
+                "path": "at-a-glance",
+                "icon": "mdi:view-dashboard-outline",
+                "type": "sections",
+                "max_columns": 1,
+                "theme": DASHBOARD_THEME,
+                "sections": glance_sections,
+            },
+            {
+                "title": "Details",
+                "path": "details",
+                "icon": "mdi:chart-line",
+                "type": "sections",
+                "max_columns": 2,
+                "theme": DASHBOARD_THEME,
+                "sections": detail_sections,
+            },
         ],
     }
 

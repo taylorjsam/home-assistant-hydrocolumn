@@ -1,0 +1,279 @@
+/*! HydroColumn Lovelace cards.
+ *  Shipped with the HydroColumn Home Assistant integration and auto-loaded by it
+ *  (no HACS, no manual resource). These cards only render real entity state and
+ *  Home Assistant Recorder history — they never talk to the controller.
+ */
+(function () {
+  "use strict";
+
+  var P = {
+    card: "#132318", card2: "#17291D", well: "#0E1A13",
+    line: "#223B2A", line2: "#1A2E20",
+    ink: "#DCEBD6", ink2: "#8AA890", ink3: "#5F7C67",
+    accent: "#8FE38A", good: "#54C56A", warn: "#E6B23C", crit: "#E5654B", info: "#3FA7DE",
+    mono: 'ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace',
+    sans: 'var(--paper-font-body1_-_font-family, ui-sans-serif, -apple-system, "Helvetica Neue", Arial, sans-serif)',
+  };
+
+  var CSS =
+    ":host{display:block}" +
+    ".hc{background:linear-gradient(180deg," + P.card2 + "," + P.card + ");" +
+      "border:1px solid " + P.line + ";border-radius:var(--ha-card-border-radius,16px);" +
+      "color:" + P.ink + ";font-family:" + P.sans + ";overflow:hidden}" +
+    ".hc-pad{padding:16px}" +
+    ".hd{display:flex;align-items:center;gap:9px;margin:0 0 13px}" +
+    ".hd h2{font-size:12px;font-weight:600;letter-spacing:.9px;text-transform:uppercase;color:" + P.ink2 + ";margin:0}" +
+    ".hd .aux{margin-left:auto;font-family:" + P.mono + ";font-size:11px;color:" + P.ink3 + "}" +
+    ".hd .ic{width:17px;height:17px;color:" + P.accent + ";opacity:.9}" +
+    /* stat */
+    ".tile{position:relative;padding:14px 14px 0;min-height:126px;display:flex;flex-direction:column}" +
+    ".tile::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--hc-tone," + P.accent + ")}" +
+    ".t-top{display:flex;align-items:center;justify-content:space-between;gap:8px}" +
+    ".t-lbl{font-size:12px;font-weight:600;color:" + P.ink2 + ";letter-spacing:.4px}" +
+    ".t-tr{font-family:" + P.mono + ";font-size:11px;color:" + P.ink3 + "}" +
+    ".t-val{font-family:" + P.mono + ";font-weight:600;font-size:32px;line-height:1;margin:11px 0 3px;font-variant-numeric:tabular-nums;letter-spacing:-1px}" +
+    ".t-unit{font-size:13px;color:" + P.ink3 + ";margin-left:5px;font-weight:500;letter-spacing:0}" +
+    ".t-sub{font-family:" + P.mono + ";font-size:10.5px;color:" + P.ink3 + ";letter-spacing:.2px}" +
+    ".t-spark{margin:8px -14px 0;height:40px}" +
+    /* bars */
+    ".bars{display:flex;flex-direction:column;gap:13px}" +
+    ".b-row{display:grid;grid-template-columns:78px 1fr 84px;align-items:center;gap:12px}" +
+    ".b-name{font-size:12.5px;font-weight:550;color:" + P.ink + ";display:flex;align-items:center;gap:7px}" +
+    ".b-name i{width:8px;height:8px;border-radius:2px;flex:none}" +
+    ".b-track{position:relative;height:12px;border-radius:7px;background:" + P.well + ";border:1px solid " + P.line2 + ";overflow:hidden}" +
+    ".b-fill{position:absolute;left:0;top:0;bottom:0;border-radius:7px 4px 4px 7px}" +
+    ".b-tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:rgba(150,180,155,.5)}" +
+    ".b-val{font-family:" + P.mono + ";font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums}" +
+    ".b-val b{font-weight:600}.b-val small{display:block;color:" + P.ink3 + ";font-size:10px}" +
+    /* chart */
+    ".chart{width:100%;height:190px;display:block}" +
+    ".legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:2px}" +
+    ".legend span{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:" + P.ink2 + ";font-family:" + P.mono + "}" +
+    ".legend i{width:11px;height:3px;border-radius:2px}" +
+    ".muted{color:" + P.ink3 + ";font-family:" + P.mono + ";font-size:12px;padding:6px 2px}";
+
+  var UID = 0;
+
+  function num(x) { var n = Number(x); return isFinite(n) ? n : null; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function isBad(s) { return !s || s.state === "unavailable" || s.state === "unknown" || s.state === "" || s.state == null; }
+
+  // ---- SVG drawing (ported from the verified concept) ----
+  function sparkSVG(vals, color, w, h) {
+    if (!vals || vals.length < 2) return "";
+    var pad = 4, mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals), rng = (mx - mn) || 1;
+    var X = function (i) { return pad + i * (w - 2 * pad) / (vals.length - 1); };
+    var Y = function (v) { return h - pad - ((v - mn) / rng) * (h - 2 * pad - 4); };
+    var L = vals.map(function (v, i) { return (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); }).join(" ");
+    var A = L + " L " + X(vals.length - 1).toFixed(1) + " " + h + " L " + pad + " " + h + " Z";
+    var id = "sp" + (++UID);
+    return '<svg width="100%" height="100%" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none">' +
+      '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="' + color + '" stop-opacity=".33"/><stop offset="1" stop-color="' + color + '" stop-opacity="0"/>' +
+      "</linearGradient></defs>" +
+      '<path d="' + A + '" fill="url(#' + id + ')"/>' +
+      '<path d="' + L + '" fill="none" stroke="' + color + '" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
+  }
+
+  function chartSVG(series, hours, w, h) {
+    var m = { t: 10, r: 14, b: 22, l: 36 };
+    var all = [];
+    series.forEach(function (s) { s.pts.forEach(function (p) { all.push(p.v); }); });
+    if (all.length < 2) return '<text x="' + (w / 2) + '" y="' + (h / 2) + '" text-anchor="middle" font-size="12" font-family="' + P.mono + '" fill="' + P.ink3 + '">awaiting history…</text>';
+    var mn = Math.min.apply(null, all), mx = Math.max.apply(null, all);
+    var padv = (mx - mn) * 0.18 || 1; mn -= padv; mx += padv;
+    var tEnd = Date.now(), tStart = tEnd - hours * 3600 * 1000;
+    var X = function (t) { return m.l + (Math.max(tStart, Math.min(tEnd, t)) - tStart) / (tEnd - tStart) * (w - m.l - m.r); };
+    var Y = function (v) { return m.t + (1 - (v - mn) / (mx - mn)) * (h - m.t - m.b); };
+    var g = "";
+    for (var i = 0; i <= 3; i++) {
+      var v = mn + (mx - mn) * i / 3, y = Y(v);
+      g += '<line x1="' + m.l + '" y1="' + y.toFixed(1) + '" x2="' + (w - m.r) + '" y2="' + y.toFixed(1) + '" stroke="' + P.line2 + '" stroke-width="1"/>';
+      g += '<text x="' + (m.l - 6) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end" font-size="9.5" font-family="' + P.mono + '" fill="' + P.ink3 + '">' + (+v.toFixed(v > 10 ? 0 : 2)) + "</text>";
+    }
+    var labels = [hours, Math.round(hours * 0.75), Math.round(hours / 2), Math.round(hours / 4), 0];
+    labels.forEach(function (hh, i, a) {
+      var x = m.l + i * (w - m.l - m.r) / (a.length - 1);
+      var tx = hh === 0 ? "now" : "-" + hh + "h";
+      g += '<text x="' + x.toFixed(1) + '" y="' + (h - 6) + '" text-anchor="' + (i === 0 ? "start" : i === a.length - 1 ? "end" : "middle") + '" font-size="9.5" font-family="' + P.mono + '" fill="' + P.ink3 + '">' + tx + "</text>";
+    });
+    var paths = "";
+    series.forEach(function (s) {
+      var pts = s.pts.map(function (p) { return [X(p.t), Y(p.v)]; });
+      if (pts.length < 2) return;
+      var L = pts.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" ");
+      if (series.length === 1) {
+        var id = "ca" + (++UID);
+        var A = L + " L " + pts[pts.length - 1][0].toFixed(1) + " " + Y(mn).toFixed(1) + " L " + pts[0][0].toFixed(1) + " " + Y(mn).toFixed(1) + " Z";
+        paths += '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + s.color + '" stop-opacity=".28"/><stop offset="1" stop-color="' + s.color + '" stop-opacity="0"/></linearGradient></defs><path d="' + A + '" fill="url(#' + id + ')"/>';
+      }
+      paths += '<path d="' + L + '" fill="none" stroke="' + s.color + '" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+      var last = pts[pts.length - 1];
+      paths += '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="3" fill="' + s.color + '"/><circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="6" fill="' + s.color + '" opacity=".18"/>';
+    });
+    return g + paths;
+  }
+
+  // ---- base card ----
+  class HCBase extends HTMLElement {
+    constructor() {
+      super();
+      this._root = this.attachShadow({ mode: "open" });
+      this._cfg = null; this._hass = null; this._hist = {}; this._histAt = 0;
+      this._sig = ""; this._fetching = false; this._dead = false;
+    }
+    setConfig(cfg) { this._cfg = cfg || {}; this._sig = ""; if (this._hass) this._update(true); }
+    set hass(hass) { this._hass = hass; this._update(false); }
+    get hass() { return this._hass; }
+    getCardSize() { return 3; }
+    connectedCallback() { this._dead = false; if (this._hass && this._cfg) this._update(true); }
+    disconnectedCallback() { this._dead = true; }
+
+    _entities() { return []; }
+    _hours() { return this._cfg.hours || 24; }
+    _lang() { return (this._hass && this._hass.locale && this._hass.locale.language) || undefined; }
+    _so(id) { return this._hass && this._hass.states ? this._hass.states[id] : undefined; }
+    _fmt(v, d) {
+      if (v === null || v === undefined || v === "") return "—";
+      var n = Number(v); if (!isFinite(n)) return esc(v);
+      d = d == null ? 1 : d;
+      try { return n.toLocaleString(this._lang(), { minimumFractionDigits: d, maximumFractionDigits: d }); }
+      catch (e) { return n.toFixed(d); }
+    }
+    _sigOf() {
+      var h = this._hass; if (!h) return "";
+      return this._entities().map(function (id) { var s = h.states[id]; return id + ":" + (s ? s.state : "?"); }).join("|");
+    }
+    _update(force) {
+      if (!this._hass || !this._cfg) return;
+      var sig = this._sigOf(), changed = force || sig !== this._sig;
+      this._sig = sig;
+      var ids = this._entities();
+      if (ids.length && (Date.now() - this._histAt > 120000)) this._fetch(ids, this._hours());
+      if (changed) this._render();
+    }
+    _fetch(ids, hours) {
+      if (this._fetching || !this._hass.callWS) return;
+      var self = this; self._fetching = true;
+      var end = new Date(), start = new Date(end.getTime() - hours * 3600 * 1000);
+      self._hass.callWS({
+        type: "history/history_during_period",
+        start_time: start.toISOString(), end_time: end.toISOString(),
+        entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false,
+      }).then(function (res) {
+        self._fetching = false; self._histAt = Date.now();
+        var out = {};
+        ids.forEach(function (id) {
+          var arr = (res && res[id]) || [];
+          out[id] = arr.map(function (p) { return { t: (p.lu || p.lc || 0) * 1000, v: num(p.s) }; }).filter(function (p) { return p.v !== null; });
+        });
+        self._hist = out;
+        if (!self._dead) self._render();
+      }).catch(function () { self._fetching = false; });
+    }
+    _shell(inner, pad) {
+      this._root.innerHTML = "<style>" + CSS + "</style><div class='hc" + (pad === false ? "" : " hc-pad") + "'>" + inner + "</div>";
+    }
+    _head(title, icon, aux) {
+      return "<div class='hd'>" + (icon ? icon : "") + "<h2>" + esc(title) + "</h2>" + (aux ? "<span class='aux'>" + esc(aux) + "</span>" : "") + "</div>";
+    }
+  }
+
+  // ---- hydrocolumn-stat ----
+  class HCStat extends HCBase {
+    setConfig(cfg) { if (!cfg || !cfg.entity) throw new Error("hydrocolumn-stat: 'entity' is required"); super.setConfig(cfg); }
+    getCardSize() { return 2; }
+    _entities() { return this._cfg.entity ? [this._cfg.entity] : []; }
+    _render() {
+      var cfg = this._cfg, id = cfg.entity, s = this._so(id);
+      var name = cfg.name || (s && s.attributes && s.attributes.friendly_name) || id;
+      var unit = (s && s.attributes && s.attributes.unit_of_measurement) || cfg.unit || "";
+      var d = cfg.digits != null ? cfg.digits : 1;
+      var color = cfg.color || P.accent;
+      var bad = isBad(s);
+      var val = bad ? "—" : this._fmt(s.state, d);
+      var vals = (this._hist[id] || []).map(function (p) { return p.v; });
+      if (!bad) { var lv = num(s.state); if (lv !== null) vals = vals.concat([lv]); }
+      var trend = "", sub = unit ? esc(unit) : "";
+      if (vals.length >= 2) {
+        var delta = vals[vals.length - 1] - vals[0], mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+        var ar = Math.abs(delta) < Math.pow(10, -d) ? "–" : (delta > 0 ? "▲" : "▼");
+        trend = ar + " " + this._fmt(Math.abs(delta), d);
+        sub = this._hours() + "h " + this._fmt(mn, d) + "–" + this._fmt(mx, d) + (unit ? " " + esc(unit) : "");
+      }
+      var spark = bad ? "" : sparkSVG(vals, color, 160, 40);
+      var inner =
+        "<div class='tile' style='--hc-tone:" + color + "'>" +
+          "<div class='t-top'><span class='t-lbl'>" + esc(name) + "</span><span class='t-tr'>" + esc(trend) + "</span></div>" +
+          "<div class='t-val'>" + esc(val) + "<span class='t-unit'>" + esc(unit) + "</span></div>" +
+          "<div class='t-sub'>" + sub + "</div>" +
+          "<div class='t-spark'>" + spark + "</div>" +
+        "</div>";
+      this._shell(inner, false);
+    }
+  }
+
+  // ---- hydrocolumn-bars ----
+  class HCBars extends HCBase {
+    setConfig(cfg) { if (!cfg || !Array.isArray(cfg.bars)) throw new Error("hydrocolumn-bars: 'bars' list is required"); super.setConfig(cfg); }
+    getCardSize() { return 1 + Math.ceil(this._cfg.bars.length * 0.6); }
+    _entities() { return []; } // static values; no history needed
+    _render() {
+      var cfg = this._cfg, low = cfg.low != null ? cfg.low : 20, warn = cfg.warn != null ? cfg.warn : 30, self = this;
+      var rows = cfg.bars.map(function (b) {
+        var s = self._so(b.value), pct = num(s && s.state);
+        var c = pct == null ? P.ink3 : pct < low ? P.crit : pct < warn ? P.warn : P.good;
+        var role = b.color || P.accent;
+        var w = pct == null ? 0 : Math.max(0, Math.min(100, pct));
+        var sec = "";
+        if (b.secondary) { var ss = self._so(b.secondary); if (ss && !isBad(ss)) sec = self._fmt(ss.state, 1) + (ss.attributes.unit_of_measurement ? " " + esc(ss.attributes.unit_of_measurement) : ""); }
+        var name = b.name || (s && s.attributes && s.attributes.friendly_name) || b.value;
+        var tick = "<div class='b-tick' style='left:" + low + "%'></div>";
+        return "<div class='b-row'>" +
+          "<div class='b-name'><i style='background:" + role + "'></i>" + esc(name) + "</div>" +
+          "<div class='b-track'><div class='b-fill' style='width:" + w + "%;background:linear-gradient(90deg," + c + ",color-mix(in srgb," + c + " 70%,#fff 4%))'></div>" + tick + "</div>" +
+          "<div class='b-val'><b style='color:" + c + "'>" + (pct == null ? "—" : self._fmt(pct, 1) + "%") + "</b><small>" + sec + "</small></div>" +
+          "</div>";
+      }).join("");
+      var icon = cfg.icon || "";
+      this._shell(this._head(cfg.title || "Levels", icon, cfg.aux || "") + "<div class='bars'>" + rows + "</div>");
+    }
+  }
+
+  // ---- hydrocolumn-chart ----
+  class HCChart extends HCBase {
+    setConfig(cfg) { if (!cfg || !Array.isArray(cfg.series) || !cfg.series.length) throw new Error("hydrocolumn-chart: 'series' list is required"); super.setConfig(cfg); }
+    getCardSize() { return 5; }
+    _entities() { return this._cfg.series.map(function (s) { return s.entity; }); }
+    _render() {
+      var cfg = this._cfg, self = this;
+      var first = this._so(cfg.series[0].entity);
+      var unit = cfg.unit || (first && first.attributes && first.attributes.unit_of_measurement) || "";
+      var series = cfg.series.map(function (s, i) {
+        var pts = (self._hist[s.entity] || []).slice();
+        var so = self._so(s.entity);
+        if (so && !isBad(so)) { var lv = num(so.state); if (lv !== null) pts = pts.concat([{ t: Date.now(), v: lv }]); }
+        return { name: s.name || s.entity, color: s.color || P.accent, pts: pts };
+      });
+      var W = 560, H = 190;
+      var svg = "<svg class='chart' viewBox='0 0 " + W + " " + H + "' preserveAspectRatio='none'>" + chartSVG(series, this._hours(), W, H) + "</svg>";
+      var legend = series.length > 1
+        ? "<div class='legend'>" + series.map(function (s) { return "<span><i style='background:" + s.color + "'></i>" + esc(s.name) + "</span>"; }).join("") + "</div>"
+        : "";
+      this._shell(this._head(cfg.title || "Trend", cfg.icon || "", unit) + svg + legend);
+    }
+  }
+
+  var CARDS = [
+    ["hydrocolumn-stat", HCStat, "HydroColumn Stat", "Big value with sparkline and 24h range"],
+    ["hydrocolumn-bars", HCBars, "HydroColumn Bars", "Level bars with low/refill thresholds"],
+    ["hydrocolumn-chart", HCChart, "HydroColumn Chart", "History area/line chart"],
+  ];
+  window.customCards = window.customCards || [];
+  CARDS.forEach(function (c) {
+    if (!customElements.get(c[0])) customElements.define(c[0], c[1]);
+    window.customCards.push({ type: c[0], name: c[2], description: c[3], preview: false });
+  });
+  // eslint-disable-next-line no-console
+  console.info("%c HYDROCOLUMN-CARDS %c loaded ", "background:#132318;color:#8FE38A;border-radius:3px 0 0 3px;padding:2px 4px", "background:#8FE38A;color:#0B1610;border-radius:0 3px 3px 0;padding:2px 4px");
+})();
