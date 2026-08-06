@@ -1,0 +1,65 @@
+# HydroColumn "Forest" theme (optional).
+#
+# The exported dashboard views set `theme: hydrocolumn`, so installing this file
+# gives the whole dashboard HydroColumn's dark-forest palette with NO custom
+# frontend cards required. It is ignored until installed, so the dashboard still
+# renders without it.
+#
+# Install:
+#   1. Copy this file to `config/themes/hydrocolumn.yaml` (create the folder if
+#      it does not exist).
+#   2. If you do not already load themes, add to configuration.yaml:
+#          frontend:
+#            themes: !include_dir_merge_named themes
+#   3. Restart Home Assistant.
+#
+# The dashboard views pick it up automatically. To use it everywhere, also
+# select "HydroColumn" from your profile (bottom-left avatar) theme picker.
+
+hydrocolumn:
+  # Accents
+  primary-color: "#8FC88A"
+  accent-color: "#8FC88A"
+  dark-primary-color: "#6FA96A"
+  light-primary-color: "#2E4A32"
+
+  # Page canvas
+  primary-background-color: "#0F1A12"
+  secondary-background-color: "#16241A"
+  lovelace-background: "#0F1A12"
+  divider-color: "#2C4630"
+
+  # Cards
+  card-background-color: "#253828"
+  ha-card-background: "#253828"
+  ha-card-border-radius: "14px"
+  ha-card-border-width: "1px"
+  ha-card-border-color: "#3A5C3A"
+  ha-card-box-shadow: "none"
+
+  # Text
+  primary-text-color: "#C4DFC4"
+  secondary-text-color: "#8FB48A"
+  text-primary-color: "#0F1A12"
+  disabled-text-color: "#5F7A62"
+
+  # Icons and states
+  state-icon-color: "#8FC88A"
+  paper-item-icon-color: "#8FC88A"
+  state-icon-active-color: "#B6E3A8"
+
+  # Header / sidebar (applied while a HydroColumn view is active)
+  app-header-background-color: "#0F1A12"
+  app-header-text-color: "#C4DFC4"
+  sidebar-icon-color: "#8FB48A"
+  sidebar-selected-icon-color: "#8FC88A"
+  sidebar-selected-text-color: "#B6E3A8"
+
+  # Controls
+  switch-checked-color: "#8FC88A"
+  switch-checked-track-color: "#3A5C3A"
+  paper-slider-active-color: "#8FC88A"
+  paper-toggle-button-checked-button-color: "#8FC88A"
+
+  # Gauge fallback needle/label
+  gauge-color: "#8FC88A"

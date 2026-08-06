@@ -1,35 +1,318 @@
 # Manual fallback only. Use the integration's Export dashboard button to replace
 # every REPLACE_ placeholder with registered entity IDs from your HA instance.
+#
+# This mirrors the exported layout: a grouped "sections" dashboard themed with
+# `hydrocolumn` (see hydrocolumn-theme.yaml). Colours come from that theme, so no
+# custom cards are required. The exported file additionally embeds optional
+# card-mod styling for anyone who uses card-mod instead of the theme.
 title: HydroColumn
 views:
   - title: Overview
     path: overview
     icon: mdi:sprout
-    cards:
-      - type: tile
-        entity: sensor.REPLACE_hydrocolumn_ec
-        name: EC
-      - type: tile
-        entity: sensor.REPLACE_hydrocolumn_ph
-        name: pH
-      - type: tile
-        entity: switch.REPLACE_hydrocolumn_battery_backup_mode
-        name: Battery backup mode
+    type: sections
+    max_columns: 2
+    theme: hydrocolumn
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Live status
+            icon: mdi:leaf
+          - type: markdown
+            content: |
+              {% set status = states('sensor.REPLACE_hydrocolumn_controller_status') %}
+              {% if status == 'fault' %}
+              🔴 **Controller fault active.** Open the controller status entity for details.
+              {% elif status == 'warning' %}
+              🟠 **Controller warning active.** Review current alerts before dosing.
+              {% elif status == 'battery_backup' %}
+              🔋 **Battery Backup Mode is active.** Normal lighting and dosing are paused.
+              {% else %}
+              🟢 System monitoring is normal.
+              {% endif %}
+          - type: grid
+            columns: 2
+            square: false
+            cards:
+              - type: tile
+                entity: sensor.REPLACE_hydrocolumn_ec
+                name: EC
+                color: light-green
+              - type: tile
+                entity: sensor.REPLACE_hydrocolumn_ph
+                name: pH
+                color: teal
+              - type: tile
+                entity: sensor.REPLACE_hydrocolumn_water_temperature
+                name: Water temp
+                color: light-blue
+              - type: tile
+                entity: sensor.REPLACE_hydrocolumn_air_temperature
+                name: Air temp
+                color: orange
+              - type: tile
+                entity: sensor.REPLACE_hydrocolumn_air_humidity
+                name: Air humidity
+                color: cyan
+              - type: tile
+                entity: binary_sensor.REPLACE_hydrocolumn_chemistry_sample_fresh
+                name: Chemistry
+                color: green
+      - type: grid
+        cards:
+          - type: heading
+            heading: Reservoir
+            icon: mdi:cup-water-outline
+          - type: gauge
+            entity: sensor.REPLACE_hydrocolumn_reservoir_level
+            name: Reservoir
+            needle: true
+            min: 0
+            max: 100
+            severity:
+              red: 0
+              yellow: 25
+              green: 30
+          - type: grid
+            columns: 2
+            square: false
+            cards:
+              - type: tile
+                entity: sensor.REPLACE_hydrocolumn_reservoir_volume
+                name: Reservoir volume
+                color: light-blue
+              - type: tile
+                entity: binary_sensor.REPLACE_hydrocolumn_flood
+                name: Flood sensor
+              - type: tile
+                entity: binary_sensor.REPLACE_hydrocolumn_low_water
+                name: Low water
+              - type: tile
+                entity: binary_sensor.REPLACE_hydrocolumn_water_level_sensor_fault
+                name: Level sensor
+      - type: grid
+        cards:
+          - type: heading
+            heading: Automation
+            icon: mdi:cog-outline
+          - type: grid
+            columns: 1
+            square: false
+            cards:
+              - type: tile
+                entity: switch.REPLACE_hydrocolumn_battery_backup_mode
+                name: Battery backup mode
+                features:
+                  - type: toggle
+                tap_action:
+                  action: toggle
+                  confirmation:
+                    text: >-
+                      Change Battery Backup Mode? This changes lighting, dosing,
+                      and the circulation schedule.
+              - type: tile
+                entity: switch.REPLACE_hydrocolumn_nutrient_dosing_enabled
+                name: Nutrient auto dosing
+                features:
+                  - type: toggle
+                tap_action:
+                  action: toggle
+                  confirmation:
+                    text: >-
+                      Change nutrient automatic dosing? Enabling may run
+                      commissioned pumps after the controller completes its
+                      safety refresh.
+              - type: tile
+                entity: switch.REPLACE_hydrocolumn_ph_dosing_enabled
+                name: pH auto dosing
+                features:
+                  - type: toggle
+                tap_action:
+                  action: toggle
+                  confirmation:
+                    text: >-
+                      Change pH automatic dosing? Enabling may run commissioned
+                      correction pumps after the controller completes its safety
+                      refresh.
+      - type: grid
+        cards:
+          - type: heading
+            heading: Outputs
+            icon: mdi:export
+          - type: grid
+            columns: 2
+            square: false
+            cards:
+              - type: tile
+                entity: sensor.REPLACE_hydrocolumn_grow_light_output_intent
+                name: Grow light
+                color: amber
+              - type: tile
+                entity: sensor.REPLACE_hydrocolumn_circulation_output_intent
+                name: Circulation
+                color: light-blue
+              - type: tile
+                entity: sensor.REPLACE_hydrocolumn_dosing_phase
+                name: Dosing phase
+              - type: tile
+                entity: sensor.REPLACE_hydrocolumn_automatic_dosing_hold_reason
+                name: Auto dosing
   - title: Nutrients
     path: nutrients
     icon: mdi:bottle-tonic-plus-outline
-    cards:
-      - type: gauge
-        entity: sensor.REPLACE_hydrocolumn_micro_remaining_percentage
-        name: Micro
-        min: 0
-        max: 100
+    type: sections
+    max_columns: 2
+    theme: hydrocolumn
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Nutrient reserves
+            icon: mdi:bottle-tonic-plus-outline
+          - type: grid
+            columns: 3
+            square: false
+            cards:
+              - type: gauge
+                entity: sensor.REPLACE_hydrocolumn_solution_micro_percentage
+                name: Micro
+                needle: true
+                min: 0
+                max: 100
+                severity:
+                  red: 0
+                  yellow: 20
+                  green: 30
+              - type: gauge
+                entity: sensor.REPLACE_hydrocolumn_solution_gro_percentage
+                name: Gro
+                needle: true
+                min: 0
+                max: 100
+                severity:
+                  red: 0
+                  yellow: 20
+                  green: 30
+              - type: gauge
+                entity: sensor.REPLACE_hydrocolumn_solution_bloom_percentage
+                name: Bloom
+                needle: true
+                min: 0
+                max: 100
+                severity:
+                  red: 0
+                  yellow: 20
+                  green: 30
+              - type: gauge
+                entity: sensor.REPLACE_hydrocolumn_solution_ph_down_percentage
+                name: pH Down
+                needle: true
+                min: 0
+                max: 100
+                severity:
+                  red: 0
+                  yellow: 20
+                  green: 30
+              - type: gauge
+                entity: sensor.REPLACE_hydrocolumn_solution_ph_up_percentage
+                name: pH Up
+                needle: true
+                min: 0
+                max: 100
+                severity:
+                  red: 0
+                  yellow: 20
+                  green: 30
+      - type: grid
+        cards:
+          - type: heading
+            heading: Remaining volume
+            icon: mdi:cup-water-outline
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - entity: sensor.REPLACE_hydrocolumn_solution_micro_remaining
+                name: Micro
+              - entity: sensor.REPLACE_hydrocolumn_solution_gro_remaining
+                name: Gro
+              - entity: sensor.REPLACE_hydrocolumn_solution_bloom_remaining
+                name: Bloom
+              - entity: sensor.REPLACE_hydrocolumn_solution_ph_down_remaining
+                name: pH Down
+              - entity: sensor.REPLACE_hydrocolumn_solution_ph_up_remaining
+                name: pH Up
+      - type: grid
+        cards:
+          - type: heading
+            heading: Dosing channels
+            icon: mdi:pump
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - entity: sensor.REPLACE_hydrocolumn_pump_1_status
+                name: Pump 1
+              - entity: sensor.REPLACE_hydrocolumn_pump_2_status
+                name: Pump 2
+              - entity: sensor.REPLACE_hydrocolumn_pump_3_status
+                name: Pump 3
+              - entity: sensor.REPLACE_hydrocolumn_pump_4_status
+                name: Pump 4
+              - entity: sensor.REPLACE_hydrocolumn_pump_5_status
+                name: Pump 5
   - title: History & Usage
     path: history
     icon: mdi:chart-line
-    cards:
-      - type: history-graph
-        hours_to_show: 24
-        entities:
-          - sensor.REPLACE_hydrocolumn_ec
-          - sensor.REPLACE_hydrocolumn_ph
+    type: sections
+    max_columns: 2
+    theme: hydrocolumn
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Seven-day environment
+            icon: mdi:chart-line
+          - type: statistics-graph
+            days_to_show: 7
+            chart_type: line
+            stat_types:
+              - min
+              - mean
+              - max
+            entities:
+              - sensor.REPLACE_hydrocolumn_ec
+              - sensor.REPLACE_hydrocolumn_ph
+              - sensor.REPLACE_hydrocolumn_water_temperature
+              - sensor.REPLACE_hydrocolumn_air_temperature
+              - sensor.REPLACE_hydrocolumn_air_humidity
+              - sensor.REPLACE_hydrocolumn_reservoir_level
+      - type: grid
+        cards:
+          - type: heading
+            heading: Last 24 hours
+            icon: mdi:calendar-clock
+          - type: entities
+            show_header_toggle: false
+            entities:
+              - sensor.REPLACE_hydrocolumn_water_used_24h
+              - sensor.REPLACE_hydrocolumn_water_added_24h
+              - sensor.REPLACE_hydrocolumn_reservoir_refills_24h
+              - sensor.REPLACE_hydrocolumn_automatic_dose_total_24h
+              - sensor.REPLACE_hydrocolumn_automatic_dose_count_24h
+              - sensor.REPLACE_hydrocolumn_system_runtime_24h
+              - sensor.REPLACE_hydrocolumn_light_output_runtime_24h
+              - sensor.REPLACE_hydrocolumn_main_pump_runtime_24h
+      - type: grid
+        cards:
+          - type: heading
+            heading: Operational logbook
+            icon: mdi:clipboard-text-clock
+          - type: logbook
+            hours_to_show: 24
+            entities:
+              - binary_sensor.REPLACE_hydrocolumn_active_fault
+              - switch.REPLACE_hydrocolumn_battery_backup_mode
+              - switch.REPLACE_hydrocolumn_nutrient_dosing_enabled
+              - switch.REPLACE_hydrocolumn_ph_dosing_enabled
+              - sensor.REPLACE_hydrocolumn_grow_light_output_intent
+              - sensor.REPLACE_hydrocolumn_circulation_output_intent

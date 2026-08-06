@@ -15,15 +15,19 @@ from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN, SOLUTION_ROLES
 
+DASHBOARD_THEME = "hydrocolumn"
+
 CARD_STYLE = """ha-card {
   background: #253828;
   border: 1px solid #3A5C3A;
-  border-radius: 12px;
+  border-radius: 14px;
   color: #C4DFC4;
   box-shadow: none;
 }
-ha-card .card-header, ha-card h1, ha-card h2, ha-card h3 {
+ha-card .card-header,
+ha-card h1, ha-card h2, ha-card h3 {
   color: #8FC88A;
+  letter-spacing: 0.01em;
 }
 """
 
@@ -63,10 +67,13 @@ def _tile(
     name: str,
     *,
     confirmation: str | None = None,
+    color: str | None = None,
 ) -> dict[str, Any] | None:
     if not entity_id:
         return None
     card: dict[str, Any] = {"type": "tile", "entity": entity_id, "name": name}
+    if color is not None:
+        card["color"] = color
     if confirmation is not None:
         card["features"] = [{"type": "toggle"}]
         card["tap_action"] = {
@@ -80,16 +87,50 @@ def _cards(*cards: dict[str, Any] | None) -> list[dict[str, Any]]:
     return [card for card in cards if card is not None]
 
 
+def _heading(title: str, icon: str | None = None) -> dict[str, Any]:
+    """A section title row (built-in heading card, no frontend dependency)."""
+
+    card: dict[str, Any] = {"type": "heading", "heading": title}
+    if icon:
+        card["icon"] = icon
+    return card
+
+
+def _grid(cards: list[dict[str, Any]], columns: int) -> dict[str, Any]:
+    """Arrange small cards in a fixed-column grid inside a section."""
+
+    return {"type": "grid", "columns": columns, "square": False, "cards": cards}
+
+
+def _panel(
+    title: str,
+    icon: str | None,
+    *cards: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    """Group a heading with its content as one dashboard section.
+
+    Returns ``None`` when every card resolved empty so the section is omitted.
+    """
+
+    content = _cards(*cards)
+    if not content:
+        return None
+    return {"type": "grid", "cards": [_heading(title, icon), *content]}
+
+
 def build_dashboard_config(
     device_id: str,
     device_name: str,
     entities: dict[str, str],
 ) -> dict[str, Any]:
-    """Build a three-view dashboard from real registered entity IDs."""
+    """Build a three-view, section-based dashboard from resolved entity IDs."""
 
-    controller_status = _entity(entities, device_id, "controller_status")
-    status_template = f"""# {device_name}
-{{% set status = states({json.dumps(controller_status or "")}) %}}
+    def field(key: str) -> str | None:
+        return _entity(entities, device_id, key)
+
+    # -- Overview -------------------------------------------------------------
+    controller_status = field("controller_status")
+    status_template = f"""{{% set status = states({json.dumps(controller_status or "")}) %}}
 {{% if status == 'fault' %}}
 🔴 **Controller fault active.** Open the controller status entity for details.
 {{% elif status == 'warning' %}}
@@ -100,55 +141,50 @@ def build_dashboard_config(
 🟢 System monitoring is normal.
 {{% endif %}}
 """
-    overview_cards: list[dict[str, Any]] = [
-        _styled({"type": "markdown", "content": status_template})
-    ]
-
     metric_tiles = _cards(
-        _tile(_entity(entities, device_id, "ec"), "EC"),
-        _tile(_entity(entities, device_id, "ph"), "pH"),
-        _tile(_entity(entities, device_id, "water_temperature"), "Water temperature"),
-        _tile(_entity(entities, device_id, "air_temperature"), "Air temperature"),
-        _tile(_entity(entities, device_id, "air_humidity"), "Air humidity"),
-        _tile(_entity(entities, device_id, "chemistry_sample_fresh"), "Chemistry fresh"),
+        _tile(field("ec"), "EC", color="light-green"),
+        _tile(field("ph"), "pH", color="teal"),
+        _tile(field("water_temperature"), "Water temp", color="light-blue"),
+        _tile(field("air_temperature"), "Air temp", color="orange"),
+        _tile(field("air_humidity"), "Air humidity", color="cyan"),
+        _tile(field("chemistry_sample_fresh"), "Chemistry", color="green"),
     )
-    if metric_tiles:
-        overview_cards.append(
-            _styled({"type": "grid", "columns": 3, "square": False, "cards": metric_tiles})
-        )
+    live_panel = _panel(
+        "Live status",
+        "mdi:leaf",
+        _styled({"type": "markdown", "content": status_template}),
+        _grid(metric_tiles, 2) if metric_tiles else None,
+    )
 
-    reservoir_pct = _entity(entities, device_id, "reservoir_level")
-    reservoir_group: list[dict[str, Any]] = []
-    if reservoir_pct:
-        reservoir_group.append(
-            _styled(
-                {
-                    "type": "gauge",
-                    "entity": reservoir_pct,
-                    "name": "Reservoir",
-                    "needle": True,
-                    "min": 0,
-                    "max": 100,
-                    "severity": {"red": 0, "yellow": 25, "green": 30},
-                }
-            )
+    reservoir_gauge = None
+    if reservoir_pct := field("reservoir_level"):
+        reservoir_gauge = _styled(
+            {
+                "type": "gauge",
+                "entity": reservoir_pct,
+                "name": "Reservoir",
+                "needle": True,
+                "min": 0,
+                "max": 100,
+                "severity": {"red": 0, "yellow": 25, "green": 30},
+            }
         )
-    reservoir_group.extend(
-        _cards(
-            _tile(_entity(entities, device_id, "reservoir_volume"), "Reservoir volume"),
-            _tile(_entity(entities, device_id, "flood"), "Flood sensor"),
-            _tile(_entity(entities, device_id, "low_water"), "Low water"),
-            _tile(_entity(entities, device_id, "water_level_sensor_fault"), "Level sensor"),
-        )
+    reservoir_tiles = _cards(
+        _tile(field("reservoir_volume"), "Reservoir volume", color="light-blue"),
+        _tile(field("flood"), "Flood sensor"),
+        _tile(field("low_water"), "Low water"),
+        _tile(field("water_level_sensor_fault"), "Level sensor"),
     )
-    if reservoir_group:
-        overview_cards.append(
-            _styled({"type": "grid", "columns": 2, "square": False, "cards": reservoir_group})
-        )
+    reservoir_panel = _panel(
+        "Reservoir",
+        "mdi:cup-water-outline",
+        reservoir_gauge,
+        _grid(reservoir_tiles, 2) if reservoir_tiles else None,
+    )
 
     control_tiles = _cards(
         _tile(
-            _entity(entities, device_id, "battery_backup_mode"),
+            field("battery_backup_mode"),
             "Battery backup mode",
             confirmation=(
                 "Change Battery Backup Mode? This changes lighting, dosing, and the "
@@ -156,7 +192,7 @@ def build_dashboard_config(
             ),
         ),
         _tile(
-            _entity(entities, device_id, "nutrient_dosing_enabled"),
+            field("nutrient_dosing_enabled"),
             "Nutrient auto dosing",
             confirmation=(
                 "Change nutrient automatic dosing? Enabling may run commissioned pumps "
@@ -164,7 +200,7 @@ def build_dashboard_config(
             ),
         ),
         _tile(
-            _entity(entities, device_id, "ph_dosing_enabled"),
+            field("ph_dosing_enabled"),
             "pH auto dosing",
             confirmation=(
                 "Change pH automatic dosing? Enabling may run commissioned correction "
@@ -172,37 +208,33 @@ def build_dashboard_config(
             ),
         ),
     )
-    if control_tiles:
-        overview_cards.append(
-            _styled({"type": "grid", "columns": 3, "square": False, "cards": control_tiles})
-        )
+    automation_panel = _panel(
+        "Automation",
+        "mdi:cog-outline",
+        _grid(control_tiles, 1) if control_tiles else None,
+    )
 
     output_tiles = _cards(
-        _tile(
-            _entity(entities, device_id, "grow_light_output_intent"),
-            "Grow light output intent",
-        ),
-        _tile(
-            _entity(entities, device_id, "circulation_output_intent"),
-            "Circulation output intent",
-        ),
-        _tile(_entity(entities, device_id, "dosing_phase"), "Dosing phase"),
-        _tile(
-            _entity(entities, device_id, "automatic_dosing_hold_reason"),
-            "Automatic dosing status",
-        ),
+        _tile(field("grow_light_output_intent"), "Grow light", color="amber"),
+        _tile(field("circulation_output_intent"), "Circulation", color="light-blue"),
+        _tile(field("dosing_phase"), "Dosing phase"),
+        _tile(field("automatic_dosing_hold_reason"), "Auto dosing"),
     )
-    if output_tiles:
-        overview_cards.append(
-            _styled({"type": "grid", "columns": 2, "square": False, "cards": output_tiles})
-        )
+    output_panel = _panel(
+        "Outputs",
+        "mdi:export",
+        _grid(output_tiles, 2) if output_tiles else None,
+    )
 
-    nutrient_cards: list[dict[str, Any]] = []
+    overview_sections = _cards(
+        live_panel, reservoir_panel, automation_panel, output_panel
+    )
+
+    # -- Nutrients ------------------------------------------------------------
     bottle_gauges: list[dict[str, Any]] = []
+    remaining_rows: list[dict[str, str]] = []
     for role, label in SOLUTION_ROLES:
-        percent = _entity(entities, device_id, f"solution_{role}_percentage")
-        remaining = _entity(entities, device_id, f"solution_{role}_remaining")
-        if percent:
+        if percent := field(f"solution_{role}_percentage"):
             bottle_gauges.append(
                 _styled(
                     {
@@ -216,31 +248,48 @@ def build_dashboard_config(
                     }
                 )
             )
-        tile = _tile(remaining, f"{label} remaining")
-        if tile:
-            bottle_gauges.append(tile)
-    if bottle_gauges:
-        nutrient_cards.append(
-            _styled({"type": "grid", "columns": 3, "square": False, "cards": bottle_gauges})
-        )
-    pump_entities = [
-        entity_id
+        if remaining := field(f"solution_{role}_remaining"):
+            remaining_rows.append({"entity": remaining, "name": label})
+    pump_rows = [
+        {"entity": pump, "name": f"Pump {channel}"}
         for channel in range(1, 6)
-        if (entity_id := _entity(entities, device_id, f"pump_{channel}_status"))
+        if (pump := field(f"pump_{channel}_status"))
     ]
-    if pump_entities:
-        nutrient_cards.append(
+    nutrient_sections = _cards(
+        _panel(
+            "Nutrient reserves",
+            "mdi:bottle-tonic-plus-outline",
+            _grid(bottle_gauges, 3) if bottle_gauges else None,
+        ),
+        _panel(
+            "Remaining volume",
+            "mdi:cup-water-outline",
             _styled(
                 {
                     "type": "entities",
-                    "title": "Dosing channels",
-                    "entities": pump_entities,
+                    "entities": remaining_rows,
                     "show_header_toggle": False,
                 }
             )
-        )
+            if remaining_rows
+            else None,
+        ),
+        _panel(
+            "Dosing channels",
+            "mdi:pump",
+            _styled(
+                {
+                    "type": "entities",
+                    "entities": pump_rows,
+                    "show_header_toggle": False,
+                }
+            )
+            if pump_rows
+            else None,
+        ),
+    )
 
-    history_cards: list[dict[str, Any]] = []
+    # -- History & Usage ------------------------------------------------------
     trend_entities = [
         entity_id
         for key in (
@@ -251,21 +300,8 @@ def build_dashboard_config(
             "air_humidity",
             "reservoir_level",
         )
-        if (entity_id := _entity(entities, device_id, key))
+        if (entity_id := field(key))
     ]
-    if trend_entities:
-        history_cards.append(
-            _styled(
-                {
-                    "type": "statistics-graph",
-                    "title": "Seven-day environment",
-                    "days_to_show": 7,
-                    "chart_type": "line",
-                    "stat_types": ["min", "mean", "max"],
-                    "entities": trend_entities,
-                }
-            )
-        )
     usage_entities = [
         entity_id
         for key in (
@@ -278,24 +314,13 @@ def build_dashboard_config(
             "light_output_runtime_24h",
             "main_pump_runtime_24h",
         )
-        if (entity_id := _entity(entities, device_id, key))
+        if (entity_id := field(key))
     ]
     usage_entities.extend(
         entity_id
         for role, _label in SOLUTION_ROLES
-        if (entity_id := _entity(entities, device_id, f"solution_{role}_usage_24h"))
+        if (entity_id := field(f"solution_{role}_usage_24h"))
     )
-    if usage_entities:
-        history_cards.append(
-            _styled(
-                {
-                    "type": "entities",
-                    "title": "Last 24 hours",
-                    "entities": usage_entities,
-                    "show_header_toggle": False,
-                }
-            )
-        )
     logbook_entities = [
         entity_id
         for key in (
@@ -306,41 +331,84 @@ def build_dashboard_config(
             "grow_light_output_intent",
             "circulation_output_intent",
         )
-        if (entity_id := _entity(entities, device_id, key))
+        if (entity_id := field(key))
     ]
-    if logbook_entities:
-        history_cards.append(
+    history_sections = _cards(
+        _panel(
+            "Seven-day environment",
+            "mdi:chart-line",
+            _styled(
+                {
+                    "type": "statistics-graph",
+                    "days_to_show": 7,
+                    "chart_type": "line",
+                    "stat_types": ["min", "mean", "max"],
+                    "entities": trend_entities,
+                }
+            )
+            if trend_entities
+            else None,
+        ),
+        _panel(
+            "Last 24 hours",
+            "mdi:calendar-clock",
+            _styled(
+                {
+                    "type": "entities",
+                    "entities": usage_entities,
+                    "show_header_toggle": False,
+                }
+            )
+            if usage_entities
+            else None,
+        ),
+        _panel(
+            "Operational logbook",
+            "mdi:clipboard-text-clock",
             _styled(
                 {
                     "type": "logbook",
-                    "title": "Operational logbook",
                     "hours_to_show": 24,
                     "entities": logbook_entities,
                 }
             )
-        )
+            if logbook_entities
+            else None,
+        ),
+    )
+
+    def _view(
+        title: str,
+        path: str,
+        icon: str,
+        sections: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        return {
+            "title": title,
+            "path": path,
+            "icon": icon,
+            "type": "sections",
+            "max_columns": 2,
+            "theme": DASHBOARD_THEME,
+            "sections": sections,
+        }
 
     return {
         "title": device_name,
         "views": [
-            {
-                "title": "Overview",
-                "path": "overview",
-                "icon": "mdi:sprout",
-                "cards": overview_cards,
-            },
-            {
-                "title": "Nutrients",
-                "path": "nutrients",
-                "icon": "mdi:bottle-tonic-plus-outline",
-                "cards": nutrient_cards,
-            },
-            {
-                "title": "History & Usage",
-                "path": "history",
-                "icon": "mdi:chart-line",
-                "cards": history_cards,
-            },
+            _view("Overview", "overview", "mdi:sprout", overview_sections),
+            _view(
+                "Nutrients",
+                "nutrients",
+                "mdi:bottle-tonic-plus-outline",
+                nutrient_sections,
+            ),
+            _view(
+                "History & Usage",
+                "history",
+                "mdi:chart-line",
+                history_sections,
+            ),
         ],
     }
 

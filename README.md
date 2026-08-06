@@ -92,17 +92,26 @@ stable YAML file under `config/dashboards/` with the installation's current
 entity IDs and creates a persistent notification containing the exact
 `configuration.yaml` registration block.
 
-The generated dashboard has three views:
+The generated dashboard uses Home Assistant's grouped **sections** layout with
+labelled headings, so related cards stay aligned in tidy panels instead of the
+default free-floating masonry. It has three views:
 
-- **Overview** — alerts, live chemistry/environment metrics, reservoir, output
-  intent, and the three supported controls
-- **Nutrients** — bottle gauges and dosing-channel status
+- **Overview** — a status banner and *Live status*, *Reservoir*, *Automation*,
+  and *Outputs* panels covering live chemistry/environment metrics, the
+  reservoir, output intent, and the three supported controls
+- **Nutrients** — *Nutrient reserves* gauges, *Remaining volume*, and
+  *Dosing channels* status
 - **History & Usage** — seven-day statistics, 24-hour rollups, and Logbook events
 
-It uses built-in cards and renders without frontend dependencies. If `card-mod`
-is installed, the embedded optional styles apply HydroColumn's dark forest
-palette (`#253828` panels, `#3A5C3A` borders, `#8FC88A` headings, and the project
-status colors).
+It uses only built-in cards and renders without any frontend dependencies.
+
+To match HydroColumn's dark-forest look, copy the bundled theme
+[`hydrocolumn-theme.yaml`](custom_components/hydrocolumn/dashboards/hydrocolumn-theme.yaml)
+into `config/themes/` (the views already set `theme: hydrocolumn`, so it applies
+automatically once installed — no custom cards needed). The exported file also
+embeds optional `card-mod` styles for anyone who prefers card-mod over the theme.
+Both use the same palette: `#253828` panels, `#3A5C3A` borders, `#8FC88A`
+headings, and the project status colours.
 
 The export button overwrites the same deterministic file when run again. It
 never edits `configuration.yaml` and omits cards for entities that are disabled
