@@ -63,31 +63,11 @@ views:
         name: Humidity
         digits: 1
         color: '#2E86C4'
-      hours: 24
-  - type: grid
-    cards:
-    - type: heading
-      heading: Reservoir
-      icon: mdi:cup-water-outline
-    - type: grid
-      columns: 2
-      square: false
-      cards:
-      - type: custom:hydrocolumn-stat
-        entity: sensor.REPLACE_hydrocolumn_reservoir_level
-        name: Reservoir level
+      - entity: sensor.REPLACE_hydrocolumn_reservoir_level
+        name: Reservoir
         digits: 1
         color: '#3FA7DE'
-        hours: 24
-      - type: entities
-        entities:
-        - entity: sensor.REPLACE_hydrocolumn_reservoir_volume
-          name: Volume
-        - entity: sensor.REPLACE_hydrocolumn_reservoir_refills_24h
-          name: Refills (24h)
-        - entity: sensor.REPLACE_hydrocolumn_main_pump_runtime_24h
-          name: Circulation runtime (24h)
-        show_header_toggle: false
+      hours: 24
   - type: grid
     cards:
     - type: custom:hydrocolumn-bars
@@ -196,43 +176,33 @@ views:
   sections:
   - type: grid
     cards:
-    - type: custom:hydrocolumn-chart
+    - type: history-graph
       title: EC
-      hours: 24
-      series:
-      - entity: sensor.REPLACE_hydrocolumn_ec
-        name: EC
-        color: '#46AE58'
+      hours_to_show: 24
+      entities:
+      - sensor.REPLACE_hydrocolumn_ec
   - type: grid
     cards:
-    - type: custom:hydrocolumn-chart
+    - type: history-graph
       title: pH
-      hours: 24
-      series:
-      - entity: sensor.REPLACE_hydrocolumn_ph
-        name: pH
-        color: '#1F9E8C'
+      hours_to_show: 24
+      entities:
+      - sensor.REPLACE_hydrocolumn_ph
   - type: grid
     cards:
-    - type: custom:hydrocolumn-chart
+    - type: history-graph
       title: Temperature
-      hours: 24
-      series:
-      - entity: sensor.REPLACE_hydrocolumn_air_temperature
-        name: Air
-        color: '#C6841F'
-      - entity: sensor.REPLACE_hydrocolumn_water_temperature
-        name: Water
-        color: '#2E86C4'
+      hours_to_show: 24
+      entities:
+      - sensor.REPLACE_hydrocolumn_air_temperature
+      - sensor.REPLACE_hydrocolumn_water_temperature
   - type: grid
     cards:
-    - type: custom:hydrocolumn-chart
+    - type: history-graph
       title: Humidity
-      hours: 24
-      series:
-      - entity: sensor.REPLACE_hydrocolumn_air_humidity
-        name: RH
-        color: '#2E86C4'
+      hours_to_show: 24
+      entities:
+      - sensor.REPLACE_hydrocolumn_air_humidity
   - type: grid
     cards:
     - type: entities

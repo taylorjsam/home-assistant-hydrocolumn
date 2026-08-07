@@ -95,20 +95,20 @@ entity IDs and creates a persistent notification containing the exact
 The generated dashboard has two views, laid out with Home Assistant's grouped
 **sections**:
 
-- **At a glance** — a status banner, five live-metric tiles (EC, pH, water/air
-  temperature, humidity) each with a sparkline and 24-hour range, a reservoir
-  summary, the nutrient bottles as refill-aware level bars, and the system
+- **At a glance** — a status banner, a responsive row of live-metric tiles (EC,
+  pH, water/air temperature, humidity, reservoir level) each with a sparkline and
+  24-hour range, the nutrient bottles as refill-aware level bars, and the system
   status chips (grow light, circulation, dosing, flood, the three controls, and
   the dosing pumps)
-- **Details** — per-metric history charts (EC, pH, temperature, humidity,
-  reservoir) plus 24-hour usage and a controller summary
+- **Details** — built-in history graphs (EC, pH, temperature, humidity) with
+  native hover and click-through, plus 24-hour usage and a controller summary
 
-The sparkline tiles, level bars, and history charts are rendered by three small
-Lovelace cards (`hydrocolumn-stat`, `hydrocolumn-bars`, `hydrocolumn-chart`) that
-**ship with the integration and load themselves** — there is no HACS package or
-dashboard resource to install. They only read entity state and Home Assistant
-Recorder history; they never contact the controller. Every other card is a
-Home Assistant built-in.
+The sparkline tiles and level bars are rendered by small Lovelace cards
+(`hydrocolumn-stats`, `hydrocolumn-stat`, `hydrocolumn-bars`) that **ship with the
+integration and load themselves** — there is no HACS package or dashboard resource
+to install. They only read entity state and Home Assistant Recorder history; they
+never contact the controller. Every other card, including the Details history
+graphs, is a Home Assistant built-in.
 
 To match HydroColumn's dark-forest look, copy the bundled theme
 [`hydrocolumn-theme.yaml`](custom_components/hydrocolumn/dashboards/hydrocolumn-theme.yaml)
