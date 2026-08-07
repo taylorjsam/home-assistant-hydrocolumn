@@ -26,7 +26,9 @@
     ".hd .aux{margin-left:auto;font-family:" + P.mono + ";font-size:11px;color:" + P.ink3 + "}" +
     ".hd .ic{width:17px;height:17px;color:" + P.accent + ";opacity:.9}" +
     /* stat */
-    ".tile{position:relative;padding:14px 14px 0;min-height:126px;display:flex;flex-direction:column}" +
+    ".stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}" +
+    ".tile{position:relative;overflow:hidden;padding:14px 14px 0;min-height:126px;display:flex;flex-direction:column;" +
+      "background:linear-gradient(180deg," + P.card2 + "," + P.card + ");border:1px solid " + P.line + ";border-radius:var(--ha-card-border-radius,16px)}" +
     ".tile::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--hc-tone," + P.accent + ")}" +
     ".t-top{display:flex;align-items:center;justify-content:space-between;gap:8px}" +
     ".t-lbl{font-size:12px;font-weight:600;color:" + P.ink2 + ";letter-spacing:.4px}" +
@@ -179,37 +181,59 @@
     }
   }
 
-  // ---- hydrocolumn-stat ----
+  // ---- shared stat tile (used by hydrocolumn-stat and hydrocolumn-stats) ----
+  function statTileHTML(ctx, cfg) {
+    var id = cfg.entity, s = ctx._so(id);
+    var name = cfg.name || (s && s.attributes && s.attributes.friendly_name) || id;
+    var unit = (s && s.attributes && s.attributes.unit_of_measurement) || cfg.unit || "";
+    var d = cfg.digits != null ? cfg.digits : 1;
+    var color = cfg.color || P.accent;
+    var bad = isBad(s);
+    var val = bad ? "—" : ctx._fmt(s.state, d);
+    var vals = (ctx._hist[id] || []).map(function (p) { return p.v; });
+    if (!bad) { var lv = num(s.state); if (lv !== null) vals = vals.concat([lv]); }
+    var trend = "", sub = unit ? esc(unit) : "";
+    if (vals.length >= 2) {
+      var delta = vals[vals.length - 1] - vals[0], mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+      var ar = Math.abs(delta) < Math.pow(10, -d) ? "–" : (delta > 0 ? "▲" : "▼");
+      trend = ar + " " + ctx._fmt(Math.abs(delta), d);
+      sub = ctx._hours() + "h " + ctx._fmt(mn, d) + "–" + ctx._fmt(mx, d) + (unit ? " " + esc(unit) : "");
+    }
+    var spark = bad ? "" : sparkSVG(vals, color, 160, 40);
+    return "<div class='tile' style='--hc-tone:" + color + "'>" +
+        "<div class='t-top'><span class='t-lbl'>" + esc(name) + "</span><span class='t-tr'>" + esc(trend) + "</span></div>" +
+        "<div class='t-val'>" + esc(val) + "<span class='t-unit'>" + esc(unit) + "</span></div>" +
+        "<div class='t-sub'>" + sub + "</div>" +
+        "<div class='t-spark'>" + spark + "</div>" +
+      "</div>";
+  }
+
+  // ---- hydrocolumn-stat (single tile) ----
   class HCStat extends HCBase {
     setConfig(cfg) { if (!cfg || !cfg.entity) throw new Error("hydrocolumn-stat: 'entity' is required"); super.setConfig(cfg); }
     getCardSize() { return 2; }
     _entities() { return this._cfg.entity ? [this._cfg.entity] : []; }
     _render() {
-      var cfg = this._cfg, id = cfg.entity, s = this._so(id);
-      var name = cfg.name || (s && s.attributes && s.attributes.friendly_name) || id;
-      var unit = (s && s.attributes && s.attributes.unit_of_measurement) || cfg.unit || "";
-      var d = cfg.digits != null ? cfg.digits : 1;
-      var color = cfg.color || P.accent;
-      var bad = isBad(s);
-      var val = bad ? "—" : this._fmt(s.state, d);
-      var vals = (this._hist[id] || []).map(function (p) { return p.v; });
-      if (!bad) { var lv = num(s.state); if (lv !== null) vals = vals.concat([lv]); }
-      var trend = "", sub = unit ? esc(unit) : "";
-      if (vals.length >= 2) {
-        var delta = vals[vals.length - 1] - vals[0], mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
-        var ar = Math.abs(delta) < Math.pow(10, -d) ? "–" : (delta > 0 ? "▲" : "▼");
-        trend = ar + " " + this._fmt(Math.abs(delta), d);
-        sub = this._hours() + "h " + this._fmt(mn, d) + "–" + this._fmt(mx, d) + (unit ? " " + esc(unit) : "");
+      this._root.innerHTML = "<style>" + CSS + "</style>" + statTileHTML(this, this._cfg);
+    }
+  }
+
+  // ---- hydrocolumn-stats (responsive tile row that reflows to fit) ----
+  class HCStats extends HCBase {
+    setConfig(cfg) {
+      if (!cfg || !Array.isArray(cfg.metrics) || !cfg.metrics.length) {
+        throw new Error("hydrocolumn-stats: 'metrics' list is required");
       }
-      var spark = bad ? "" : sparkSVG(vals, color, 160, 40);
-      var inner =
-        "<div class='tile' style='--hc-tone:" + color + "'>" +
-          "<div class='t-top'><span class='t-lbl'>" + esc(name) + "</span><span class='t-tr'>" + esc(trend) + "</span></div>" +
-          "<div class='t-val'>" + esc(val) + "<span class='t-unit'>" + esc(unit) + "</span></div>" +
-          "<div class='t-sub'>" + sub + "</div>" +
-          "<div class='t-spark'>" + spark + "</div>" +
-        "</div>";
-      this._shell(inner, false);
+      super.setConfig(cfg);
+    }
+    getCardSize() { return 2 + Math.ceil(this._cfg.metrics.length / 3); }
+    _entities() {
+      return this._cfg.metrics.map(function (m) { return m.entity; }).filter(Boolean);
+    }
+    _render() {
+      var self = this;
+      var tiles = this._cfg.metrics.map(function (m) { return statTileHTML(self, m); }).join("");
+      this._root.innerHTML = "<style>" + CSS + "</style><div class='stat-grid'>" + tiles + "</div>";
     }
   }
 
@@ -266,6 +290,7 @@
 
   var CARDS = [
     ["hydrocolumn-stat", HCStat, "HydroColumn Stat", "Big value with sparkline and 24h range"],
+    ["hydrocolumn-stats", HCStats, "HydroColumn Stats", "Responsive row of stat tiles"],
     ["hydrocolumn-bars", HCBars, "HydroColumn Bars", "Level bars with low/refill thresholds"],
     ["hydrocolumn-chart", HCChart, "HydroColumn Chart", "History area/line chart"],
   ];

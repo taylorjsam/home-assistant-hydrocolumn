@@ -123,6 +123,23 @@ def _stat(
     }
 
 
+def _stats(
+    metrics: list[tuple[str | None, str, int, str]],
+    *,
+    hours: int = 24,
+) -> dict[str, Any] | None:
+    """A responsive row of stat tiles that reflows to the available width."""
+
+    resolved = [
+        {"entity": eid, "name": name, "digits": digits, "color": color}
+        for eid, name, digits, color in metrics
+        if eid
+    ]
+    if not resolved:
+        return None
+    return {"type": "custom:hydrocolumn-stats", "metrics": resolved, "hours": hours}
+
+
 def _chart(
     title: str,
     series: list[tuple[str | None, str, str]],
@@ -261,19 +278,16 @@ def build_dashboard_config(
         {"type": "markdown", "content": status_template} if controller_status else None
     )
 
-    stat_cards = _cards(
-        _stat(field("ec"), "EC", digits=2, color=COLOR_EC),
-        _stat(field("ph"), "pH", digits=2, color=COLOR_PH),
-        _stat(field("water_temperature"), "Water temp", digits=1, color=COLOR_WATER),
-        _stat(field("air_temperature"), "Air temp", digits=1, color=COLOR_AIR),
-        _stat(field("air_humidity"), "Humidity", digits=1, color=COLOR_HUMIDITY),
+    stats_card = _stats(
+        [
+            (field("ec"), "EC", 2, COLOR_EC),
+            (field("ph"), "pH", 2, COLOR_PH),
+            (field("water_temperature"), "Water temp", 1, COLOR_WATER),
+            (field("air_temperature"), "Air temp", 1, COLOR_AIR),
+            (field("air_humidity"), "Humidity", 1, COLOR_HUMIDITY),
+        ]
     )
-    live_panel = _panel(
-        "Live status",
-        "mdi:leaf",
-        status_card,
-        _grid(stat_cards, len(stat_cards)) if stat_cards else None,
-    )
+    live_panel = _panel("Live status", "mdi:leaf", status_card, stats_card)
 
     reservoir_inner = _cards(
         _stat(field("reservoir_level"), "Reservoir level", digits=1, color=COLOR_RESERVOIR),
@@ -340,9 +354,6 @@ def build_dashboard_config(
         ),
         _section(_chart("Humidity", [(field("air_humidity"), "RH", COLOR_HUMIDITY)])),
         _section(
-            _chart("Reservoir level", [(field("reservoir_level"), "Level", COLOR_RESERVOIR)])
-        ),
-        _section(
             _entities_card(
                 "Last 24 hours",
                 [
@@ -382,7 +393,7 @@ def build_dashboard_config(
                 "path": "at-a-glance",
                 "icon": "mdi:view-dashboard-outline",
                 "type": "sections",
-                "max_columns": 1,
+                "max_columns": 2,
                 "theme": DASHBOARD_THEME,
                 "sections": glance_sections,
             },

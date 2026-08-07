@@ -11,7 +11,7 @@ views:
   path: at-a-glance
   icon: mdi:view-dashboard-outline
   type: sections
-  max_columns: 1
+  max_columns: 2
   theme: hydrocolumn
   sections:
   - type: grid
@@ -41,40 +41,29 @@ views:
         {% endif %}
 
         '
-    - type: grid
-      columns: 5
-      square: false
-      cards:
-      - type: custom:hydrocolumn-stat
-        entity: sensor.REPLACE_hydrocolumn_ec
+    - type: custom:hydrocolumn-stats
+      metrics:
+      - entity: sensor.REPLACE_hydrocolumn_ec
         name: EC
         digits: 2
         color: '#46AE58'
-        hours: 24
-      - type: custom:hydrocolumn-stat
-        entity: sensor.REPLACE_hydrocolumn_ph
+      - entity: sensor.REPLACE_hydrocolumn_ph
         name: pH
         digits: 2
         color: '#1F9E8C'
-        hours: 24
-      - type: custom:hydrocolumn-stat
-        entity: sensor.REPLACE_hydrocolumn_water_temperature
+      - entity: sensor.REPLACE_hydrocolumn_water_temperature
         name: Water temp
         digits: 1
         color: '#2E86C4'
-        hours: 24
-      - type: custom:hydrocolumn-stat
-        entity: sensor.REPLACE_hydrocolumn_air_temperature
+      - entity: sensor.REPLACE_hydrocolumn_air_temperature
         name: Air temp
         digits: 1
         color: '#C6841F'
-        hours: 24
-      - type: custom:hydrocolumn-stat
-        entity: sensor.REPLACE_hydrocolumn_air_humidity
+      - entity: sensor.REPLACE_hydrocolumn_air_humidity
         name: Humidity
         digits: 1
         color: '#2E86C4'
-        hours: 24
+      hours: 24
   - type: grid
     cards:
     - type: heading
@@ -244,15 +233,6 @@ views:
       - entity: sensor.REPLACE_hydrocolumn_air_humidity
         name: RH
         color: '#2E86C4'
-  - type: grid
-    cards:
-    - type: custom:hydrocolumn-chart
-      title: Reservoir level
-      hours: 24
-      series:
-      - entity: sensor.REPLACE_hydrocolumn_reservoir_level
-        name: Level
-        color: '#3FA7DE'
   - type: grid
     cards:
     - type: entities
