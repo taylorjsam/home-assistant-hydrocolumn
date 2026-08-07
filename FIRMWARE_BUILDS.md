@@ -1,0 +1,47 @@
+# HydroColumn Integration Builds
+
+This file tracks released integration builds by the canonical `version` value
+in `custom_components/hydrocolumn/manifest.json`, mirrored in `pyproject.toml`
+and `uv.lock`. Entries are ordered newest first and are concise, operator-facing
+release notes.
+
+## Rules
+
+- Advance the build ID and add its matching entry in every intentional
+  repository change. Never reuse a build ID.
+- Keep the version in `manifest.json`, `pyproject.toml`, and `uv.lock` exactly
+  synchronized.
+- Preserve historical entries; correct them only when recorded facts are wrong.
+- Describe security work by outcome and safe operator action. Do not publish
+  protected routes, commands, authentication or token formats, missing checks,
+  bypass conditions, payloads, secrets, private infrastructure, or targetable
+  deployment details.
+- If a secret is discovered, rotate it and assess repository history; removing
+  it from this file alone is not remediation.
+
+## 0.1.0b3 - 2026-08-07
+
+### Added
+
+- Added a maintainer guide covering safe controller changes, entity contracts,
+  dashboard export/layout, bundled cards, frontend caching, validation, and
+  release handoff.
+
+## 0.1.0b2 - 2026-08-07
+
+### Added
+
+- Established the integration build history and mandatory build-ID workflow.
+
+### Fixed
+
+- Kept nutrient-reserve bars live while avoiding unnecessary Recorder history requests.
+- Improved dashboard feedback for rejected control changes and retry behavior for
+  bundled card registration.
+- Made dashboard exports resilient to controller renames and temporary entity
+  unavailability.
+- Prevented controller connection errors from exposing network addresses.
+
+### Notes
+
+- Earlier build history was not reconstructed when this log was introduced.

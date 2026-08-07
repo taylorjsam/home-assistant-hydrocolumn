@@ -9,6 +9,7 @@ import pytest
 from custom_components.hydrocolumn.api import (
     HydroColumnApiClient,
     HydroColumnAuthError,
+    HydroColumnConnectionError,
     HydroColumnRequestError,
     HydroColumnUnsupportedFirmwareError,
     normalize_base_url,
@@ -52,6 +53,14 @@ class FakeSession:
         self.calls.append({"method": method, "url": url, **kwargs})
         status, payload = self.responses.pop(0)
         return FakeResponse(self, status, payload)
+
+
+class FailingSession:
+    """Raise a transport error containing a live-network-style identifier."""
+
+    def request(self, method, url, **kwargs):
+        del method, url, kwargs
+        raise OSError("Cannot connect to host 192.0.2.42:80")
 
 
 def test_normalize_base_url() -> None:
@@ -108,3 +117,19 @@ async def test_controller_conflict_is_preserved() -> None:
         await client.async_set_boolean("nutrient_dosing_enabled", True)
     assert raised.value.status == 409
     assert raised.value.message == "circulation safety lock"
+
+
+@pytest.mark.asyncio
+async def test_transport_failure_does_not_expose_network_identifier() -> None:
+    """Transport details and their exception chain never reach HA logs."""
+
+    client = HydroColumnApiClient(
+        FailingSession(), "http://controller.test", "secret-token"
+    )
+
+    with pytest.raises(HydroColumnConnectionError) as raised:
+        await client.async_get_sensors()
+
+    assert str(raised.value) == "Error communicating with HydroColumn"
+    assert "192.0.2.42" not in str(raised.value)
+    assert raised.value.__cause__ is None

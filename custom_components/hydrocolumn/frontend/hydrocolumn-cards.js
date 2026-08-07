@@ -123,6 +123,20 @@
     var spacing = Number(cfg && cfg.spacing_after);
     element.style.marginBlockEnd = isFinite(spacing) && spacing > 0 ? spacing + "px" : "";
   }
+  function serviceErrorMessage(error) {
+    var message = typeof error === "string" ? error : error && error.message;
+    if (!message && error && error.body) message = error.body.message;
+    return typeof message === "string" && message.trim()
+      ? message.trim()
+      : "The controller rejected the request.";
+  }
+  function showToast(element, message) {
+    element.dispatchEvent(new CustomEvent("hass-notification", {
+      bubbles: true,
+      composed: true,
+      detail: { message: message },
+    }));
+  }
 
   // ---- SVG drawing (ported from the verified concept) ----
   function sparkSVG(vals, color, w, h) {
@@ -256,6 +270,7 @@
     disconnectedCallback() { this._dead = true; }
 
     _entities() { return []; }
+    _historyEntities() { return []; }
     _hours() { return this._cfg.hours || 24; }
     _lang() { return (this._hass && this._hass.locale && this._hass.locale.language) || undefined; }
     _so(id) { return this._hass && this._hass.states ? this._hass.states[id] : undefined; }
@@ -274,7 +289,7 @@
       if (!this._hass || !this._cfg) return;
       var sig = this._sigOf(), changed = force || sig !== this._sig;
       this._sig = sig;
-      var ids = this._entities();
+      var ids = this._historyEntities();
       if (ids.length && (Date.now() - this._histAt > 120000)) this._fetch(ids, this._hours());
       if (changed) this._render();
     }
@@ -371,6 +386,7 @@
     setConfig(cfg) { if (!cfg || !cfg.entity) throw new Error("hydrocolumn-stat: 'entity' is required"); super.setConfig(cfg); }
     getCardSize() { return 2; }
     _entities() { return this._cfg.entity ? [this._cfg.entity] : []; }
+    _historyEntities() { return this._entities(); }
     _render() {
       this._root.innerHTML = "<style>" + CSS + "</style>" + statTileHTML(this, this._cfg);
     }
@@ -388,6 +404,7 @@
     _entities() {
       return this._cfg.metrics.map(function (m) { return m.entity; }).filter(Boolean);
     }
+    _historyEntities() { return this._entities(); }
     _render() {
       var self = this;
       var tiles = this._cfg.metrics.map(function (m) { return statTileHTML(self, m); }).join("");
@@ -399,7 +416,14 @@
   class HCBars extends HCBase {
     setConfig(cfg) { if (!cfg || !Array.isArray(cfg.bars)) throw new Error("hydrocolumn-bars: 'bars' list is required"); super.setConfig(cfg); }
     getCardSize() { return 1 + Math.ceil(this._cfg.bars.length * 0.6); }
-    _entities() { return []; } // static values; no history needed
+    _entities() {
+      var entities = [];
+      this._cfg.bars.forEach(function (bar) {
+        if (bar.value) entities.push(bar.value);
+        if (bar.secondary) entities.push(bar.secondary);
+      });
+      return Array.from(new Set(entities));
+    }
     _render() {
       var cfg = this._cfg, low = cfg.low != null ? cfg.low : 20, warn = cfg.warn != null ? cfg.warn : 30, self = this;
       var rows = cfg.bars.map(function (b) {
@@ -503,7 +527,18 @@
           if (message && !window.confirm(message)) return;
           button.disabled = true;
           try {
-            await self._hass.callService("switch", button.classList.contains("on") ? "turn_off" : "turn_on", { entity_id: entityId });
+            await self._hass.callService(
+              "switch",
+              button.classList.contains("on") ? "turn_off" : "turn_on",
+              { entity_id: entityId },
+              undefined,
+              false
+            );
+          } catch (error) {
+            showToast(
+              self,
+              "Unable to change " + (cfg.name || entityId) + ". " + serviceErrorMessage(error)
+            );
           } finally {
             button.disabled = false;
           }
@@ -517,6 +552,7 @@
     setConfig(cfg) { if (!cfg || !Array.isArray(cfg.series) || !cfg.series.length) throw new Error("hydrocolumn-chart: 'series' list is required"); super.setConfig(cfg); }
     getCardSize() { return 5; }
     _entities() { return this._cfg.series.map(function (s) { return s.entity; }); }
+    _historyEntities() { return this._entities(); }
     _render() {
       var cfg = this._cfg, self = this;
       var first = this._so(cfg.series[0].entity);

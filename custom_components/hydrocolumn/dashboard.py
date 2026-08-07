@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -43,18 +42,26 @@ def _slugify(value: str) -> str:
     return slug or "controller"
 
 
+def _controller_slug(device_id: str) -> str:
+    """Return a path-safe controller slug without duplicating the domain."""
+
+    slug = _slugify(device_id)
+    prefix = f"{DOMAIN}_"
+    return slug.removeprefix(prefix) or "controller"
+
+
 def dashboard_filename(device_id: str, device_name: str) -> str:
     """Return a deterministic per-controller dashboard filename."""
 
-    suffix = _slugify(device_id)[-8:]
-    return f"{DOMAIN}_{_slugify(device_name)}_{suffix}.yaml"
+    del device_name
+    return f"{DOMAIN}_{_controller_slug(device_id)}.yaml"
 
 
 def dashboard_registration_key(device_id: str, device_name: str) -> str:
     """Return a sidebar-safe key containing the required hyphen."""
 
-    suffix = _slugify(device_id)[-8:]
-    return f"{DOMAIN}-{_slugify(device_name).replace('_', '-')}-{suffix}"
+    del device_name
+    return f"{DOMAIN}-{_controller_slug(device_id).replace('_', '-')}"
 
 
 def _entity(entities: dict[str, str], device_id: str, key: str) -> str | None:
@@ -515,10 +522,7 @@ def entity_map(hass, device_id: str) -> dict[str, str]:
     return {
         entry.unique_id: entry.entity_id
         for entry in er.async_entries_for_device(entity_registry, device.id)
-        if entry.disabled_by is None
-        and entry.entity_id
-        and (state := hass.states.get(entry.entity_id)) is not None
-        and state.state != STATE_UNAVAILABLE
+        if entry.disabled_by is None and entry.entity_id
     }
 
 

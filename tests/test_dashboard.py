@@ -201,8 +201,8 @@ def test_missing_or_disabled_entities_are_omitted() -> None:
     assert "nutrient_dosing_enabled" not in serialized
 
 
-async def test_registry_map_omits_disabled_and_unavailable_entities(hass) -> None:
-    """Live export uses renamed IDs and omits disabled or unavailable entries."""
+async def test_registry_map_keeps_enabled_registered_entities(hass) -> None:
+    """Live export keeps resolved IDs despite transient state unavailability."""
 
     config_entry = MockConfigEntry(domain=DOMAIN, unique_id="hydrocolumn-f61b44")
     config_entry.add_to_hass(hass)
@@ -239,7 +239,10 @@ async def test_registry_map_omits_disabled_and_unavailable_entities(hass) -> Non
     hass.states.async_set(disabled.entity_id, "22")
 
     resolved = entity_map(hass, "hydrocolumn-f61b44")
-    assert resolved == {available.unique_id: available.entity_id}
+    assert resolved == {
+        available.unique_id: available.entity_id,
+        unavailable.unique_id: unavailable.entity_id,
+    }
 
 
 def test_stable_paths_and_registration_are_safe(tmp_path) -> None:
@@ -254,11 +257,13 @@ def test_stable_paths_and_registration_are_safe(tmp_path) -> None:
 
     device_id = "hydrocolumn-f61b44"
     name = 'Kitchen "North" HydroColumn'
+    renamed = "Dining Room HydroColumn"
     filename = dashboard_filename(device_id, name)
-    assert filename == dashboard_filename(device_id, name)
-    assert filename.endswith("f61b44.yaml")
+    assert filename == dashboard_filename(device_id, renamed)
+    assert filename == "hydrocolumn_f61b44.yaml"
     key = dashboard_registration_key(device_id, name)
-    assert "-" in key
+    assert key == dashboard_registration_key(device_id, renamed)
+    assert key == "hydrocolumn-f61b44"
 
     destination = tmp_path / "dashboards" / filename
     block = registration_block(Hass(), device_id, name, destination)

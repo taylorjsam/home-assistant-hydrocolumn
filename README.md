@@ -140,6 +140,11 @@ Credentials and network identifiers are redacted.
 
 ## Development
 
+For the architecture, dashboard/card contracts, responsive-layout rules, safe
+change playbooks, and release handoff checklist, read the maintainer
+[architecture guide](ARCHITECTURE.md). Build history and the required build-ID
+workflow live in [FIRMWARE_BUILDS.md](FIRMWARE_BUILDS.md).
+
 ```bash
 uv sync --dev
 uv run ruff check .

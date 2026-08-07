@@ -154,10 +154,10 @@ class HydroColumnApiClient:
                         raise HydroColumnRequestError(response.status, message)
         except HydroColumnApiError:
             raise
-        except (TimeoutError, ClientError, OSError) as err:
+        except (TimeoutError, ClientError, OSError):
             raise HydroColumnConnectionError(
-                f"Error communicating with HydroColumn: {err}"
-            ) from err
+                "Error communicating with HydroColumn"
+            ) from None
         if not isinstance(payload, dict):
             raise HydroColumnConnectionError("Controller response was not a JSON object")
         return payload

@@ -17,8 +17,10 @@ def test_manifest_and_package_versions_match() -> None:
     manifest = json.loads((ROOT / "custom_components" / DOMAIN / "manifest.json").read_text())
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())
     hacs = json.loads((ROOT / "hacs.json").read_text())
+    build_log = (ROOT / "FIRMWARE_BUILDS.md").read_text()
 
-    assert manifest["version"] == project["project"]["version"] == "0.1.0b0"
+    assert manifest["version"] == project["project"]["version"] == "0.1.0b3"
+    assert f"## {manifest['version']} - " in build_log
     assert manifest["iot_class"] == "local_polling"
     assert manifest["config_flow"] is True
     assert set(hacs) == {"name", "homeassistant", "render_readme"}

@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
+import shutil
+import subprocess
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
 
 from custom_components.hydrocolumn.const import DOMAIN
 from custom_components.hydrocolumn.frontend import (
@@ -27,7 +32,10 @@ async def test_registers_static_path_and_injects_once(hass) -> None:
             AsyncMock(return_value=MagicMock(version="9.9.9")),
         ),
     ):
-        await async_register_frontend(hass)
+        await asyncio.gather(
+            async_register_frontend(hass),
+            async_register_frontend(hass),
+        )
         await async_register_frontend(hass)
 
     assert http.async_register_static_paths.await_count == 1
@@ -50,6 +58,63 @@ async def test_skips_gracefully_without_http(hass) -> None:
     assert not hass.data.get(DOMAIN, {}).get("frontend_registered")
 
 
+async def test_retries_after_static_path_registration_failure(hass) -> None:
+    """A failed static registration never leaves a false success marker."""
+
+    hass.data.pop(DOMAIN, None)
+    http = MagicMock()
+    http.async_register_static_paths = AsyncMock(
+        side_effect=[RuntimeError("registration failed"), None]
+    )
+    hass.http = http
+
+    with (
+        patch("custom_components.hydrocolumn.frontend.add_extra_js_url") as inject,
+        patch(
+            "custom_components.hydrocolumn.frontend.async_get_integration",
+            AsyncMock(return_value=MagicMock(version="9.9.9")),
+        ),
+    ):
+        with pytest.raises(RuntimeError, match="registration failed"):
+            await async_register_frontend(hass)
+        assert not hass.data[DOMAIN].get("frontend_registered")
+
+        await async_register_frontend(hass)
+
+    assert http.async_register_static_paths.await_count == 2
+    assert inject.call_count == 1
+    assert hass.data[DOMAIN]["frontend_registered"] is True
+
+
+async def test_retries_injection_without_reregistering_static_path(hass) -> None:
+    """A failed script injection retries only the unfinished registration step."""
+
+    hass.data.pop(DOMAIN, None)
+    http = MagicMock()
+    http.async_register_static_paths = AsyncMock()
+    hass.http = http
+
+    with (
+        patch(
+            "custom_components.hydrocolumn.frontend.add_extra_js_url",
+            side_effect=[RuntimeError("injection failed"), None],
+        ) as inject,
+        patch(
+            "custom_components.hydrocolumn.frontend.async_get_integration",
+            AsyncMock(return_value=MagicMock(version="9.9.9")),
+        ),
+    ):
+        with pytest.raises(RuntimeError, match="injection failed"):
+            await async_register_frontend(hass)
+        assert not hass.data[DOMAIN].get("frontend_registered")
+
+        await async_register_frontend(hass)
+
+    assert http.async_register_static_paths.await_count == 1
+    assert inject.call_count == 2
+    assert hass.data[DOMAIN]["frontend_registered"] is True
+
+
 def test_card_module_registers_every_exported_custom_card() -> None:
     """Dashboard-only cards are present in the bundled frontend module."""
 
@@ -66,3 +131,84 @@ def test_card_module_registers_every_exported_custom_card() -> None:
     assert '["hydrocolumn-history", HCHistory' in source
     assert '["hydrocolumn-entities", HCEntities' in source
     assert '_nativeType() { return "history-graph"; }' in source
+
+
+def test_bars_card_refreshes_without_recorder_history() -> None:
+    """Bottle levels use live state without creating unused Recorder queries."""
+
+    module = (
+        Path(__file__).parents[1]
+        / "custom_components/hydrocolumn/frontend/hydrocolumn-cards.js"
+    )
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is required for the Lovelace card lifecycle test")
+
+    script = """
+const registry = new Map();
+global.HTMLElement = class {
+  constructor() { this.style = {}; }
+  attachShadow() {
+    return { innerHTML: "", querySelectorAll() { return []; } };
+  }
+  dispatchEvent() {}
+};
+global.CustomEvent = class {};
+global.customElements = {
+  define: (tag, klass) => registry.set(tag, klass),
+  get: (tag) => registry.get(tag),
+};
+global.window = global;
+global.window.customCards = [];
+require(process.argv[process.argv.length - 1]);
+
+const Bars = registry.get("hydrocolumn-bars");
+const card = new Bars();
+card.setConfig({ bars: [{ value: "sensor.level", secondary: "sensor.remaining" }] });
+let historyCalls = 0;
+const hass = {
+  states: {
+    "sensor.level": { state: "50", attributes: {} },
+    "sensor.remaining": { state: "16.2", attributes: { unit_of_measurement: "fl oz" } },
+  },
+  callWS: async () => { historyCalls += 1; return {}; },
+};
+card.hass = hass;
+if (!card._root.innerHTML.includes("50.0%")) process.exit(1);
+if (!card._root.innerHTML.includes("16.2 fl oz")) process.exit(2);
+hass.states["sensor.level"] = { state: "40", attributes: {} };
+card.hass = hass;
+if (!card._root.innerHTML.includes("40.0%")) process.exit(3);
+hass.states["sensor.remaining"] = {
+  state: "15.1", attributes: { unit_of_measurement: "fl oz" },
+};
+card.hass = hass;
+if (!card._root.innerHTML.includes("15.1 fl oz")) process.exit(4);
+if (historyCalls !== 0) process.exit(5);
+"""
+    result = subprocess.run(
+        [node, "-e", script, str(module)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr or result.stdout
+
+
+def test_switch_card_surfaces_service_rejections() -> None:
+    """Rejected switch calls produce a visible Home Assistant toast."""
+
+    module = (
+        Path(__file__).parents[1]
+        / "custom_components/hydrocolumn/frontend/hydrocolumn-cards.js"
+    )
+    source = module.read_text()
+    switches_source = source.split("class HCSwitches", maxsplit=1)[1].split(
+        "class HCChart", maxsplit=1
+    )[0]
+
+    assert "} catch (error) {" in switches_source
+    assert "showToast(" in switches_source
+    assert 'new CustomEvent("hass-notification"' in source
+    assert "serviceErrorMessage(error)" in switches_source
