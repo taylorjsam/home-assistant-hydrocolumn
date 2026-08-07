@@ -61,3 +61,4 @@ def test_card_module_registers_every_exported_custom_card() -> None:
 
     assert '["hydrocolumn-status", HCStatus' in source
     assert '["hydrocolumn-pumps", HCPumps' in source
+    assert '["hydrocolumn-system", HCSystem' in source

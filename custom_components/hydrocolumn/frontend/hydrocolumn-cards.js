@@ -16,7 +16,7 @@
   };
 
   var CSS =
-    ":host{display:block}" +
+    ":host{display:block;container-type:inline-size}" +
     ".hc{background:linear-gradient(180deg," + P.card2 + "," + P.card + ");" +
       "border:1px solid " + P.line + ";border-radius:var(--ha-card-border-radius,16px);" +
       "color:" + P.ink + ";font-family:" + P.sans + ";overflow:hidden}" +
@@ -66,14 +66,25 @@
     ".p-sub{display:block;margin-top:2px;color:" + P.ink3 + ";font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
     ".p-state{padding:4px 8px;border-radius:999px;background:color-mix(in srgb,var(--p-tone) 12%," + P.well + ");" +
       "color:var(--p-tone);font-family:" + P.mono + ";font-size:10.5px;font-weight:600;text-transform:capitalize}" +
+    /* system summary */
+    ".sys-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}" +
+    ".sys-item{appearance:none;min-width:0;display:flex;align-items:center;gap:10px;padding:12px 10px;border:1px solid " + P.line2 + ";" +
+      "border-radius:12px;background:" + P.well + ";color:" + P.ink + ";font-family:" + P.sans + ";text-align:left;cursor:pointer}" +
+    ".sys-item:hover,.sys-item:focus-visible{border-color:color-mix(in srgb,var(--sys-tone) 50%," + P.line + ");outline:none}" +
+    ".sys-icon{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;flex:none;background:color-mix(in srgb,var(--sys-tone) 14%," + P.card + ")}" +
+    ".sys-icon ha-icon{--mdc-icon-size:19px;color:var(--sys-tone)}" +
+    ".sys-copy{min-width:0}.sys-name{display:block;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    ".sys-state{display:flex;align-items:center;gap:5px;margin-top:3px;color:" + P.ink2 + ";font-size:10.5px;white-space:nowrap}" +
+    ".sys-state i{width:6px;height:6px;border-radius:50%;background:var(--sys-tone);flex:none}" +
     /* chart */
     ".chart{width:100%;height:190px;display:block}" +
     ".legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:2px}" +
     ".legend span{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:" + P.ink2 + ";font-family:" + P.mono + "}" +
     ".legend i{width:11px;height:3px;border-radius:2px}" +
     ".muted{color:" + P.ink3 + ";font-family:" + P.mono + ";font-size:12px;padding:6px 2px}" +
-    "@media(max-width:420px){.hc-pad{padding:14px 12px}.b-row{grid-template-columns:64px minmax(0,1fr) 68px;gap:8px}" +
-      ".p-row{grid-template-columns:30px minmax(0,1fr) auto;gap:8px;padding:8px 4px}.p-icon{width:28px;height:28px}.p-state{padding:3px 6px;font-size:10px}}";
+    "@container(max-width:420px){.hc-pad{padding:14px 12px}.b-row{grid-template-columns:64px minmax(0,1fr) 68px;gap:8px}" +
+      ".p-row{grid-template-columns:30px minmax(0,1fr) auto;gap:8px;padding:8px 4px}.p-icon{width:28px;height:28px}.p-state{padding:3px 6px;font-size:10px}" +
+      ".sys-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sys-item{padding:10px 8px}}";
 
   var UID = 0;
 
@@ -342,6 +353,30 @@
     }
   }
 
+  // ---- hydrocolumn-system ----
+  class HCSystem extends HCBase {
+    setConfig(cfg) { if (!cfg || !Array.isArray(cfg.entities)) throw new Error("hydrocolumn-system: 'entities' list is required"); super.setConfig(cfg); }
+    getCardSize() { return 2; }
+    _entities() { return this._cfg.entities.map(function (item) { return item.entity; }).filter(Boolean); }
+    _render() {
+      var self = this;
+      var items = this._cfg.entities.map(function (item) {
+        var s = self._so(item.entity), unavailable = isBad(s);
+        var on = !unavailable && String(s.state).toLowerCase() === "on";
+        var tone = unavailable ? P.ink3 : item.alert ? (on ? P.crit : P.good) : (on ? (item.color || P.good) : P.ink3);
+        var label = unavailable ? "Unavailable" : on ? item.on_label : item.off_label;
+        return "<button class='sys-item' data-entity='" + esc(item.entity) + "' style='--sys-tone:" + tone + "'>" +
+          "<span class='sys-icon'><ha-icon icon='" + esc(item.icon || "mdi:circle-outline") + "'></ha-icon></span>" +
+          "<span class='sys-copy'><span class='sys-name'>" + esc(item.name || item.entity) + "</span>" +
+          "<span class='sys-state'><i></i>" + esc(label) + "</span></span></button>";
+      }).join("");
+      this._shell("<div class='sys-grid'>" + items + "</div>");
+      this._root.querySelectorAll(".sys-item").forEach(function (item) {
+        item.addEventListener("click", function () { self._moreInfo(item.dataset.entity); });
+      });
+    }
+  }
+
   // ---- hydrocolumn-chart ----
   class HCChart extends HCBase {
     setConfig(cfg) { if (!cfg || !Array.isArray(cfg.series) || !cfg.series.length) throw new Error("hydrocolumn-chart: 'series' list is required"); super.setConfig(cfg); }
@@ -372,6 +407,7 @@
     ["hydrocolumn-stats", HCStats, "HydroColumn Stats", "Responsive row of stat tiles"],
     ["hydrocolumn-bars", HCBars, "HydroColumn Bars", "Level bars with low/refill thresholds"],
     ["hydrocolumn-pumps", HCPumps, "HydroColumn Pumps", "Dosing pump status list"],
+    ["hydrocolumn-system", HCSystem, "HydroColumn System", "Compact system status summary"],
     ["hydrocolumn-chart", HCChart, "HydroColumn Chart", "History area/line chart"],
   ];
   window.customCards = window.customCards || [];

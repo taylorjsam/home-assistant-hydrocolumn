@@ -79,21 +79,21 @@ def test_dashboard_uses_resolved_renamed_entities_and_valid_yaml() -> None:
     """The export contains actual registry entity IDs, no template placeholders."""
 
     device_id = "hydrocolumn-f61b44"
-    text = build_dashboard_text(device_id, "Kitchen: HydroColumn #1", _entity_map(device_id))
+    entities = _entity_map(device_id)
+    text = build_dashboard_text(device_id, "Kitchen: HydroColumn #1", entities)
     dashboard = yaml.safe_load(text)
 
     assert dashboard["title"] == "Kitchen: HydroColumn #1"
     assert [view["title"] for view in dashboard["views"]] == ["At a glance", "Details"]
     assert all(view["type"] == "sections" for view in dashboard["views"])
     assert all(view["theme"] == "hydrocolumn" for view in dashboard["views"])
-    assert [node for node in _walk(dashboard) if node.get("type") == "heading"]
     at_a_glance = dashboard["views"][0]
     headings = [
         node["heading"]
         for node in _walk(at_a_glance)
         if isinstance(node, dict) and node.get("type") == "heading"
     ]
-    assert "Live status" not in headings
+    assert headings == []
     assert "REPLACE" not in text
     assert f"{device_id}_" not in text
     assert "sensor.renamed_" in text
@@ -108,6 +108,7 @@ def test_dashboard_uses_resolved_renamed_entities_and_valid_yaml() -> None:
     assert custom_types
     assert all(card_type.startswith("custom:hydrocolumn-") for card_type in custom_types)
     assert "custom:hydrocolumn-status" in custom_types
+    assert "custom:hydrocolumn-system" in custom_types
     assert "custom:hydrocolumn-pumps" in custom_types
 
     # One spanning section contains two independent vertical stacks. This avoids
@@ -128,9 +129,20 @@ def test_dashboard_uses_resolved_renamed_entities_and_valid_yaml() -> None:
     assert left_column_types == [
         "custom:hydrocolumn-status",
         "custom:hydrocolumn-stats",
-        "heading",
+        "custom:hydrocolumn-system",
         "grid",
     ]
+    system_card = glance_section["cards"][0]["cards"][2]
+    assert [item["name"] for item in system_card["entities"]] == [
+        "Grow light",
+        "Circulation",
+        "Auto dosing",
+        "Flood",
+    ]
+    assert entities[f"{device_id}_chemistry_sample_fresh"] not in yaml.safe_dump(at_a_glance)
+    switch_grid = glance_section["cards"][0]["cards"][3]
+    assert switch_grid["columns"] == 3
+    assert len(switch_grid["cards"]) == 3
     right_column_types = [card["type"] for card in glance_section["cards"][1]["cards"]]
     assert right_column_types == ["custom:hydrocolumn-bars", "custom:hydrocolumn-pumps"]
 

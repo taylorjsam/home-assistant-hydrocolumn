@@ -48,29 +48,40 @@ views:
           digits: 1
           color: '#3FA7DE'
         hours: 24
-      - type: heading
-        heading: System status
-        icon: mdi:gauge
+      - type: custom:hydrocolumn-system
+        entities:
+        - entity: binary_sensor.REPLACE_hydrocolumn_grow_light_output_intent
+          name: Grow light
+          icon: mdi:lightbulb-on-outline
+          on_label: Light on
+          off_label: No light
+          color: '#E6B23C'
+          alert: false
+        - entity: binary_sensor.REPLACE_hydrocolumn_circulation_output_intent
+          name: Circulation
+          icon: mdi:pump
+          on_label: Running
+          off_label: Not running
+          color: '#2E86C4'
+          alert: false
+        - entity: binary_sensor.REPLACE_hydrocolumn_automatic_dosing_ready
+          name: Auto dosing
+          icon: mdi:shield-check-outline
+          on_label: Ready
+          off_label: Not ready
+          color: '#46AE58'
+          alert: false
+        - entity: binary_sensor.REPLACE_hydrocolumn_flood
+          name: Flood
+          icon: mdi:home-flood
+          on_label: Detected
+          off_label: Dry
+          color: '#46AE58'
+          alert: true
       - type: grid
-        columns: 4
+        columns: 3
         square: false
         cards:
-        - type: tile
-          entity: binary_sensor.REPLACE_hydrocolumn_grow_light_output_intent
-          name: Grow light
-          color: amber
-        - type: tile
-          entity: binary_sensor.REPLACE_hydrocolumn_circulation_output_intent
-          name: Circulation
-          color: light-blue
-        - type: tile
-          entity: binary_sensor.REPLACE_hydrocolumn_automatic_dosing_ready
-          name: Auto dosing
-          color: green
-        - type: tile
-          entity: binary_sensor.REPLACE_hydrocolumn_chemistry_sample_fresh
-          name: Chemistry
-          color: teal
         - type: tile
           entity: switch.REPLACE_hydrocolumn_battery_backup_mode
           name: Battery backup
@@ -100,9 +111,6 @@ views:
             confirmation:
               text: Change pH automatic dosing? Enabling may run commissioned correction pumps after the
                 controller completes its safety refresh.
-        - type: tile
-          entity: binary_sensor.REPLACE_hydrocolumn_flood
-          name: Flood
       grid_options:
         columns: 12
         rows: auto

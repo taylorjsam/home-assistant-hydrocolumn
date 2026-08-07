@@ -205,6 +205,40 @@ def _pumps(rows: list[tuple[str | None, str]]) -> dict[str, Any] | None:
     }
 
 
+def _system_item(
+    entity_id: str | None,
+    name: str,
+    icon: str,
+    on_label: str,
+    off_label: str,
+    color: str,
+    *,
+    alert: bool = False,
+) -> dict[str, Any] | None:
+    """Describe one entity in the bundled system-summary card."""
+
+    if not entity_id:
+        return None
+    return {
+        "entity": entity_id,
+        "name": name,
+        "icon": icon,
+        "on_label": on_label,
+        "off_label": off_label,
+        "color": color,
+        "alert": alert,
+    }
+
+
+def _system_summary(items: list[dict[str, Any] | None]) -> dict[str, Any] | None:
+    """Build the compact bundled system-summary card."""
+
+    resolved = [item for item in items if item is not None]
+    if not resolved:
+        return None
+    return {"type": "custom:hydrocolumn-system", "entities": resolved}
+
+
 def _heading(title: str, icon: str | None = None) -> dict[str, Any]:
     """A section title row (built-in heading card, no frontend dependency)."""
 
@@ -296,23 +330,55 @@ def build_dashboard_config(
     ]
     nutrient_card = _bars(bottle_rows, title="Nutrient reserves", aux="low < 20%")
 
-    chip_tiles = _cards(
-        _tile(field("grow_light_output_intent"), "Grow light", color="amber"),
-        _tile(field("circulation_output_intent"), "Circulation", color="light-blue"),
-        _tile(field("automatic_dosing_ready"), "Auto dosing", color="green"),
-        _tile(field("chemistry_sample_fresh"), "Chemistry", color="teal"),
+    system_card = _system_summary(
+        [
+            _system_item(
+                field("grow_light_output_intent"),
+                "Grow light",
+                "mdi:lightbulb-on-outline",
+                "Light on",
+                "No light",
+                "#E6B23C",
+            ),
+            _system_item(
+                field("circulation_output_intent"),
+                "Circulation",
+                "mdi:pump",
+                "Running",
+                "Not running",
+                COLOR_WATER,
+            ),
+            _system_item(
+                field("automatic_dosing_ready"),
+                "Auto dosing",
+                "mdi:shield-check-outline",
+                "Ready",
+                "Not ready",
+                COLOR_EC,
+            ),
+            _system_item(
+                field("flood"),
+                "Flood",
+                "mdi:home-flood",
+                "Detected",
+                "Dry",
+                COLOR_EC,
+                alert=True,
+            ),
+        ]
+    )
+    switch_tiles = _cards(
         _tile(field("battery_backup_mode"), "Battery backup", confirmation=battery_confirm),
         _tile(field("nutrient_dosing_enabled"), "Nutrient dosing", confirmation=nutrient_confirm),
         _tile(field("ph_dosing_enabled"), "pH dosing", confirmation=ph_confirm),
-        _tile(field("flood"), "Flood"),
     )
     pump_rows = [(field(f"pump_{channel}_status"), f"Pump {channel}") for channel in range(1, 6)]
-    status_grid = _grid(chip_tiles, 4) if chip_tiles else None
+    switch_grid = _grid(switch_tiles, 3) if switch_tiles else None
     live_and_system_stack = _vertical_stack(
         status_card,
         stats_card,
-        _heading("System status", "mdi:gauge") if status_grid else None,
-        status_grid,
+        system_card,
+        switch_grid,
     )
     reserves_and_pumps_stack = _vertical_stack(nutrient_card, _pumps(pump_rows))
 
