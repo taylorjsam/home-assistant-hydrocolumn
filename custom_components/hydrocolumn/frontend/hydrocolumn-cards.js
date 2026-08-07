@@ -26,8 +26,8 @@
     ".hd .aux{margin-left:auto;font-family:" + P.mono + ";font-size:11px;color:" + P.ink3 + "}" +
     ".hd .ic{width:17px;height:17px;color:" + P.accent + ";opacity:.9}" +
     /* stat */
-    ".stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}" +
-    ".tile{position:relative;overflow:hidden;padding:14px 14px 0;min-height:126px;display:flex;flex-direction:column;" +
+    ".stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(144px,1fr));gap:12px}" +
+    ".tile{position:relative;overflow:hidden;padding:13px 13px 0;min-height:112px;display:flex;flex-direction:column;" +
       "background:linear-gradient(180deg," + P.card2 + "," + P.card + ");border:1px solid " + P.line + ";border-radius:var(--ha-card-border-radius,16px)}" +
     ".tile::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--hc-tone," + P.accent + ")}" +
     ".t-top{display:flex;align-items:center;justify-content:space-between;gap:8px}" +
@@ -197,7 +197,7 @@
       var delta = vals[vals.length - 1] - vals[0], mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
       var ar = Math.abs(delta) < Math.pow(10, -d) ? "–" : (delta > 0 ? "▲" : "▼");
       trend = ar + " " + ctx._fmt(Math.abs(delta), d);
-      sub = ctx._hours() + "h " + ctx._fmt(mn, d) + "–" + ctx._fmt(mx, d) + (unit ? " " + esc(unit) : "");
+      sub = ctx._hours() + "h " + ctx._fmt(mn, d) + "–" + ctx._fmt(mx, d);
     }
     var spark = bad ? "" : sparkSVG(vals, color, 160, 40);
     return "<div class='tile' style='--hc-tone:" + color + "'>" +

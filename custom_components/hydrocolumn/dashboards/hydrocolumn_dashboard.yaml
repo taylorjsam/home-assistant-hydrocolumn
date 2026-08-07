@@ -153,6 +153,8 @@ views:
       - type: tile
         entity: binary_sensor.REPLACE_hydrocolumn_flood
         name: Flood
+  - type: grid
+    cards:
     - type: entities
       entities:
       - entity: sensor.REPLACE_hydrocolumn_pump_1_status

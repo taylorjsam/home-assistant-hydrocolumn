@@ -314,10 +314,12 @@ def build_dashboard_config(
         "System status",
         "mdi:gauge",
         _grid(chip_tiles, 4) if chip_tiles else None,
-        _entities_card("Dosing pumps", pump_rows),
     )
+    pumps_panel = _section(_entities_card("Dosing pumps", pump_rows))
 
-    glance_sections = _cards(live_panel, nutrient_panel, status_panel)
+    # Order matters: the sections view fills columns in order, so alternating the
+    # tall Live status / short panels keeps the two desktop columns balanced.
+    glance_sections = _cards(live_panel, nutrient_panel, status_panel, pumps_panel)
 
     # ---- Details ------------------------------------------------------------
     detail_sections = _cards(
