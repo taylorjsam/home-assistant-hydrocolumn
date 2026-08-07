@@ -25,6 +25,14 @@
     ".hd h2{font-size:12px;font-weight:600;letter-spacing:.9px;text-transform:uppercase;color:" + P.ink2 + ";margin:0}" +
     ".hd .aux{margin-left:auto;font-family:" + P.mono + ";font-size:11px;color:" + P.ink3 + "}" +
     ".hd .ic{width:17px;height:17px;color:" + P.accent + ";opacity:.9}" +
+    /* status */
+    ".notice{display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer;" +
+      "background:linear-gradient(135deg,color-mix(in srgb,var(--hc-tone) 18%," + P.card2 + ")," + P.card + ");" +
+      "border:1px solid color-mix(in srgb,var(--hc-tone) 42%," + P.line + ");border-radius:var(--ha-card-border-radius,16px);" +
+      "color:" + P.ink + ";font-family:" + P.sans + "}" +
+    ".n-dot{width:11px;height:11px;border-radius:50%;background:var(--hc-tone);box-shadow:0 0 12px color-mix(in srgb,var(--hc-tone) 70%,transparent);flex:none}" +
+    ".n-copy{min-width:0}.n-title{font-size:14px;font-weight:650;line-height:1.35}" +
+    ".n-sub{margin-top:2px;font-size:11.5px;color:" + P.ink2 + ";line-height:1.35}" +
     /* stat */
     ".stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(144px,1fr));gap:12px}" +
     ".tile{position:relative;overflow:hidden;padding:13px 13px 0;min-height:112px;display:flex;flex-direction:column;" +
@@ -47,12 +55,25 @@
     ".b-tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:rgba(150,180,155,.5)}" +
     ".b-val{font-family:" + P.mono + ";font-size:12.5px;text-align:right;font-variant-numeric:tabular-nums}" +
     ".b-val b{font-weight:600}.b-val small{display:block;color:" + P.ink3 + ";font-size:10px}" +
+    /* pumps */
+    ".pumps{display:flex;flex-direction:column;gap:2px}" +
+    ".p-row{appearance:none;width:100%;display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;" +
+      "padding:9px 8px;border:0;border-radius:10px;background:transparent;color:" + P.ink + ";font-family:" + P.sans + ";text-align:left;cursor:pointer}" +
+    ".p-row:hover,.p-row:focus-visible{background:rgba(143,227,138,.07);outline:none}" +
+    ".p-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;background:color-mix(in srgb,var(--p-tone) 14%," + P.well + ")}" +
+    ".p-icon ha-icon{--mdc-icon-size:18px;color:var(--p-tone)}" +
+    ".p-copy{min-width:0}.p-name{display:block;font-size:13px;font-weight:600;line-height:1.25}" +
+    ".p-sub{display:block;margin-top:2px;color:" + P.ink3 + ";font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    ".p-state{padding:4px 8px;border-radius:999px;background:color-mix(in srgb,var(--p-tone) 12%," + P.well + ");" +
+      "color:var(--p-tone);font-family:" + P.mono + ";font-size:10.5px;font-weight:600;text-transform:capitalize}" +
     /* chart */
     ".chart{width:100%;height:190px;display:block}" +
     ".legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:2px}" +
     ".legend span{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:" + P.ink2 + ";font-family:" + P.mono + "}" +
     ".legend i{width:11px;height:3px;border-radius:2px}" +
-    ".muted{color:" + P.ink3 + ";font-family:" + P.mono + ";font-size:12px;padding:6px 2px}";
+    ".muted{color:" + P.ink3 + ";font-family:" + P.mono + ";font-size:12px;padding:6px 2px}" +
+    "@media(max-width:420px){.hc-pad{padding:14px 12px}.b-row{grid-template-columns:64px minmax(0,1fr) 68px;gap:8px}" +
+      ".p-row{grid-template-columns:30px minmax(0,1fr) auto;gap:8px;padding:8px 4px}.p-icon{width:28px;height:28px}.p-state{padding:3px 6px;font-size:10px}}";
 
   var UID = 0;
 
@@ -179,6 +200,35 @@
     _head(title, icon, aux) {
       return "<div class='hd'>" + (icon ? icon : "") + "<h2>" + esc(title) + "</h2>" + (aux ? "<span class='aux'>" + esc(aux) + "</span>" : "") + "</div>";
     }
+    _moreInfo(entityId) {
+      this.dispatchEvent(new CustomEvent("hass-more-info", { bubbles: true, composed: true, detail: { entityId: entityId } }));
+    }
+  }
+
+  // ---- hydrocolumn-status ----
+  class HCStatus extends HCBase {
+    setConfig(cfg) { if (!cfg || !cfg.entity) throw new Error("hydrocolumn-status: 'entity' is required"); super.setConfig(cfg); }
+    getCardSize() { return 1; }
+    _entities() { return [this._cfg.entity]; }
+    _render() {
+      var s = this._so(this._cfg.entity), state = isBad(s) ? "unavailable" : String(s.state).toLowerCase();
+      var variants = {
+        normal: [P.good, "System monitoring is normal.", ""],
+        warning: [P.warn, "Controller warning active.", "Review current alerts before dosing."],
+        fault: [P.crit, "Controller fault active.", "Open the controller status entity for details."],
+        battery_backup: [P.info, "Battery Backup Mode is active.", "Normal lighting and dosing are paused."],
+        unavailable: [P.ink3, "Controller status is unavailable.", "Waiting for the next successful update."],
+      };
+      var v = variants[state] || [P.warn, "Controller status: " + state, "Review the controller status entity for details."];
+      this._root.innerHTML = "<style>" + CSS + "</style><div class='notice' role='button' tabindex='0' style='--hc-tone:" + v[0] + "'>" +
+        "<span class='n-dot'></span><div class='n-copy'><div class='n-title'>" + esc(v[1]) + "</div>" +
+        (v[2] ? "<div class='n-sub'>" + esc(v[2]) + "</div>" : "") + "</div></div>";
+      var self = this, notice = this._root.querySelector(".notice");
+      notice.addEventListener("click", function () { self._moreInfo(self._cfg.entity); });
+      notice.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); self._moreInfo(self._cfg.entity); }
+      });
+    }
   }
 
   // ---- shared stat tile (used by hydrocolumn-stat and hydrocolumn-stats) ----
@@ -264,6 +314,34 @@
     }
   }
 
+  // ---- hydrocolumn-pumps ----
+  class HCPumps extends HCBase {
+    setConfig(cfg) { if (!cfg || !Array.isArray(cfg.entities)) throw new Error("hydrocolumn-pumps: 'entities' list is required"); super.setConfig(cfg); }
+    getCardSize() { return 1 + Math.ceil(this._cfg.entities.length * 0.7); }
+    _entities() { return this._cfg.entities.map(function (item) { return typeof item === "string" ? item : item.entity; }).filter(Boolean); }
+    _render() {
+      var self = this;
+      var rows = this._cfg.entities.map(function (item) {
+        var id = typeof item === "string" ? item : item.entity, s = self._so(id);
+        var name = (typeof item === "object" && item.name) || (s && s.attributes && s.attributes.friendly_name) || id;
+        var state = isBad(s) ? "unavailable" : String(s.state);
+        var normalized = state.toLowerCase();
+        var tone = /fault|error|failed/.test(normalized) ? P.crit : /blocked|hold|paused/.test(normalized) ? P.warn : /dosing|running|active/.test(normalized) ? P.info : normalized === "unavailable" ? P.ink3 : P.good;
+        var attrs = (s && s.attributes) || {};
+        var detail = attrs.solution_label || attrs.solution || "Dosing channel";
+        if (attrs.last_dose_ml != null) detail += " · last dose " + self._fmt(attrs.last_dose_ml, 1) + " mL";
+        return "<button class='p-row' data-entity='" + esc(id) + "' style='--p-tone:" + tone + "'>" +
+          "<span class='p-icon'><ha-icon icon='mdi:pump'></ha-icon></span>" +
+          "<span class='p-copy'><span class='p-name'>" + esc(name) + "</span><span class='p-sub'>" + esc(detail) + "</span></span>" +
+          "<span class='p-state'>" + esc(state.replace(/_/g, " ")) + "</span></button>";
+      }).join("");
+      this._shell(this._head(this._cfg.title || "Dosing pumps", "<ha-icon class='ic' icon='mdi:pump'></ha-icon>", "") + "<div class='pumps'>" + rows + "</div>");
+      this._root.querySelectorAll(".p-row").forEach(function (row) {
+        row.addEventListener("click", function () { self._moreInfo(row.dataset.entity); });
+      });
+    }
+  }
+
   // ---- hydrocolumn-chart ----
   class HCChart extends HCBase {
     setConfig(cfg) { if (!cfg || !Array.isArray(cfg.series) || !cfg.series.length) throw new Error("hydrocolumn-chart: 'series' list is required"); super.setConfig(cfg); }
@@ -289,9 +367,11 @@
   }
 
   var CARDS = [
+    ["hydrocolumn-status", HCStatus, "HydroColumn Status", "Controller health banner"],
     ["hydrocolumn-stat", HCStat, "HydroColumn Stat", "Big value with sparkline and 24h range"],
     ["hydrocolumn-stats", HCStats, "HydroColumn Stats", "Responsive row of stat tiles"],
     ["hydrocolumn-bars", HCBars, "HydroColumn Bars", "Level bars with low/refill thresholds"],
+    ["hydrocolumn-pumps", HCPumps, "HydroColumn Pumps", "Dosing pump status list"],
     ["hydrocolumn-chart", HCChart, "HydroColumn Chart", "History area/line chart"],
   ];
   window.customCards = window.customCards || [];

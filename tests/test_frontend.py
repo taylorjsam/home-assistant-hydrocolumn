@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from custom_components.hydrocolumn.const import DOMAIN
@@ -47,3 +48,16 @@ async def test_skips_gracefully_without_http(hass) -> None:
 
     assert inject.call_count == 0
     assert not hass.data.get(DOMAIN, {}).get("frontend_registered")
+
+
+def test_card_module_registers_every_exported_custom_card() -> None:
+    """Dashboard-only cards are present in the bundled frontend module."""
+
+    module = (
+        Path(__file__).parents[1]
+        / "custom_components/hydrocolumn/frontend/hydrocolumn-cards.js"
+    )
+    source = module.read_text()
+
+    assert '["hydrocolumn-status", HCStatus' in source
+    assert '["hydrocolumn-pumps", HCPumps' in source

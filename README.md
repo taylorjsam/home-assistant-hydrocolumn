@@ -103,12 +103,11 @@ The generated dashboard has two views, laid out with Home Assistant's grouped
 - **Details** — built-in history graphs (EC, pH, temperature, humidity) with
   native hover and click-through, plus 24-hour usage and a controller summary
 
-The sparkline tiles and level bars are rendered by small Lovelace cards
-(`hydrocolumn-stats`, `hydrocolumn-stat`, `hydrocolumn-bars`) that **ship with the
-integration and load themselves** — there is no HACS package or dashboard resource
-to install. They only read entity state and Home Assistant Recorder history; they
-never contact the controller. Every other card, including the Details history
-graphs, is a Home Assistant built-in.
+The health banner, sparkline tiles, level bars, and pump list are rendered by small
+`hydrocolumn-*` Lovelace cards that **ship with the integration and load themselves**
+— there is no HACS package or dashboard resource to install. They only read entity
+state and Home Assistant Recorder history; they never contact the controller. Every
+other card, including the Details history graphs, is a Home Assistant built-in.
 
 To match HydroColumn's dark-forest look, copy the bundled theme
 [`hydrocolumn-theme.yaml`](custom_components/hydrocolumn/dashboards/hydrocolumn-theme.yaml)

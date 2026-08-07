@@ -192,6 +192,19 @@ def _bars(
     return card
 
 
+def _pumps(rows: list[tuple[str | None, str]]) -> dict[str, Any] | None:
+    """A bundled HydroColumn pump-status list."""
+
+    entities = [{"entity": eid, "name": name} for eid, name in rows if eid]
+    if not entities:
+        return None
+    return {
+        "type": "custom:hydrocolumn-pumps",
+        "title": "Dosing pumps",
+        "entities": entities,
+    }
+
+
 def _heading(title: str, icon: str | None = None) -> dict[str, Any]:
     """A section title row (built-in heading card, no frontend dependency)."""
 
@@ -229,6 +242,13 @@ def _section(card: dict[str, Any] | None) -> dict[str, Any] | None:
     return {"type": "grid", "cards": [card]} if card else None
 
 
+def _section_group(*cards: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Keep related cards together in one dashboard section."""
+
+    content = _cards(*cards)
+    return {"type": "grid", "cards": content} if content else None
+
+
 def build_dashboard_config(
     device_id: str,
     device_name: str,
@@ -259,19 +279,10 @@ def build_dashboard_config(
 
     # ---- At a glance --------------------------------------------------------
     controller_status = field("controller_status")
-    status_template = f"""{{% set status = states({json.dumps(controller_status or "")}) %}}
-{{% if status == 'fault' %}}
-🔴 **Controller fault active.** Open the controller status entity for details.
-{{% elif status == 'warning' %}}
-🟠 **Controller warning active.** Review current alerts before dosing.
-{{% elif status == 'battery_backup' %}}
-🔋 **Battery Backup Mode is active.** Normal lighting and dosing are paused.
-{{% else %}}
-🟢 System monitoring is normal.
-{{% endif %}}
-"""
     status_card = (
-        {"type": "markdown", "content": status_template} if controller_status else None
+        {"type": "custom:hydrocolumn-status", "entity": controller_status}
+        if controller_status
+        else None
     )
 
     stats_card = _stats(
@@ -284,7 +295,9 @@ def build_dashboard_config(
             (field("reservoir_level"), "Reservoir", 1, COLOR_RESERVOIR),
         ]
     )
-    live_panel = _panel("Live status", "mdi:leaf", status_card, stats_card)
+    # The health banner and live readings stand on their own without a redundant
+    # section heading.
+    live_panel = _section_group(status_card, stats_card)
 
     bottle_rows = [
         (
@@ -295,9 +308,7 @@ def build_dashboard_config(
         )
         for role, label in SOLUTION_ROLES
     ]
-    nutrient_panel = _section(
-        _bars(bottle_rows, title="Nutrient reserves", aux="low < 20%")
-    )
+    nutrient_card = _bars(bottle_rows, title="Nutrient reserves", aux="low < 20%")
 
     chip_tiles = _cards(
         _tile(field("grow_light_output_intent"), "Grow light", color="amber"),
@@ -315,11 +326,11 @@ def build_dashboard_config(
         "mdi:gauge",
         _grid(chip_tiles, 4) if chip_tiles else None,
     )
-    pumps_panel = _section(_entities_card("Dosing pumps", pump_rows))
+    # Keeping both right-column cards in one section prevents the sections grid
+    # from reserving empty space beneath the shorter nutrient card.
+    reserves_and_pumps_panel = _section_group(nutrient_card, _pumps(pump_rows))
 
-    # Order matters: the sections view fills columns in order, so alternating the
-    # tall Live status / short panels keeps the two desktop columns balanced.
-    glance_sections = _cards(live_panel, nutrient_panel, status_panel, pumps_panel)
+    glance_sections = _cards(live_panel, reserves_and_pumps_panel, status_panel)
 
     # ---- Details ------------------------------------------------------------
     detail_sections = _cards(

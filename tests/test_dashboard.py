@@ -87,6 +87,13 @@ def test_dashboard_uses_resolved_renamed_entities_and_valid_yaml() -> None:
     assert all(view["type"] == "sections" for view in dashboard["views"])
     assert all(view["theme"] == "hydrocolumn" for view in dashboard["views"])
     assert [node for node in _walk(dashboard) if node.get("type") == "heading"]
+    at_a_glance = dashboard["views"][0]
+    headings = [
+        node["heading"]
+        for node in _walk(at_a_glance)
+        if isinstance(node, dict) and node.get("type") == "heading"
+    ]
+    assert "Live status" not in headings
     assert "REPLACE" not in text
     assert f"{device_id}_" not in text
     assert "sensor.renamed_" in text
@@ -100,6 +107,13 @@ def test_dashboard_uses_resolved_renamed_entities_and_valid_yaml() -> None:
     ]
     assert custom_types
     assert all(card_type.startswith("custom:hydrocolumn-") for card_type in custom_types)
+    assert "custom:hydrocolumn-status" in custom_types
+    assert "custom:hydrocolumn-pumps" in custom_types
+
+    # Nutrient reserves and dosing pumps share one section so the sections view
+    # cannot create a tall empty row between them.
+    right_column_types = [card["type"] for card in at_a_glance["sections"][1]["cards"]]
+    assert right_column_types == ["custom:hydrocolumn-bars", "custom:hydrocolumn-pumps"]
 
     confirmations = [
         node["tap_action"]["confirmation"]["text"]
