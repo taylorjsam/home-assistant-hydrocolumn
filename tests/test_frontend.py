@@ -63,3 +63,6 @@ def test_card_module_registers_every_exported_custom_card() -> None:
     assert '["hydrocolumn-pumps", HCPumps' in source
     assert '["hydrocolumn-system", HCSystem' in source
     assert '["hydrocolumn-switches", HCSwitches' in source
+    assert '["hydrocolumn-history", HCHistory' in source
+    assert '["hydrocolumn-entities", HCEntities' in source
+    assert '_nativeType() { return "history-graph"; }' in source

@@ -94,7 +94,7 @@ def _entities_card(
     if not entities:
         return None
     card: dict[str, Any] = {
-        "type": "entities",
+        "type": "custom:hydrocolumn-entities",
         "entities": entities,
         "show_header_toggle": False,
     }
@@ -143,20 +143,20 @@ def _stats(
 
 def _history_graph(
     title: str,
-    entity_ids: list[str | None],
+    series: list[tuple[str | None, str]],
     *,
     hours: int = 24,
 ) -> dict[str, Any] | None:
-    """A built-in Home Assistant history graph (native hover / click-through)."""
+    """A styled wrapper around HA's native history graph and interactions."""
 
-    ids = [eid for eid in entity_ids if eid]
-    if not ids:
+    entities = [{"entity": eid, "color": color} for eid, color in series if eid]
+    if not entities:
         return None
     return {
-        "type": "history-graph",
+        "type": "custom:hydrocolumn-history",
         "title": title,
         "hours_to_show": hours,
-        "entities": ids,
+        "entities": entities,
     }
 
 
@@ -414,15 +414,20 @@ def build_dashboard_config(
 
     # ---- Details ------------------------------------------------------------
     detail_sections = _cards(
-        _section(_history_graph("EC", [field("ec")])),
-        _section(_history_graph("pH", [field("ph")])),
+        _section(_history_graph("EC", [(field("ec"), COLOR_EC)])),
+        _section(_history_graph("pH", [(field("ph"), COLOR_PH)])),
         _section(
             _history_graph(
                 "Temperature",
-                [field("air_temperature"), field("water_temperature")],
+                [
+                    (field("air_temperature"), COLOR_AIR),
+                    (field("water_temperature"), COLOR_WATER),
+                ],
             )
         ),
-        _section(_history_graph("Humidity", [field("air_humidity")])),
+        _section(
+            _history_graph("Humidity", [(field("air_humidity"), COLOR_HUMIDITY)])
+        ),
         _section(
             _entities_card(
                 "Last 24 hours",

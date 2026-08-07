@@ -111,6 +111,8 @@ def test_dashboard_uses_resolved_renamed_entities_and_valid_yaml() -> None:
     assert "custom:hydrocolumn-system" in custom_types
     assert "custom:hydrocolumn-switches" in custom_types
     assert "custom:hydrocolumn-pumps" in custom_types
+    assert "custom:hydrocolumn-history" in custom_types
+    assert "custom:hydrocolumn-entities" in custom_types
 
     # One spanning section contains two independent vertical stacks. This avoids
     # the Sections Z-grid synchronizing their row heights on desktop while still
@@ -146,6 +148,25 @@ def test_dashboard_uses_resolved_renamed_entities_and_valid_yaml() -> None:
     assert len(switch_card["entities"]) == 3
     right_column_types = [card["type"] for card in glance_section["cards"][1]["cards"]]
     assert right_column_types == ["custom:hydrocolumn-bars", "custom:hydrocolumn-pumps"]
+
+    # Details cards share the forest surface while the graph wrapper delegates
+    # rendering and interactions to Home Assistant's native history graph.
+    detail_cards = [section["cards"][0] for section in dashboard["views"][1]["sections"]]
+    assert [card["type"] for card in detail_cards] == [
+        "custom:hydrocolumn-history",
+        "custom:hydrocolumn-history",
+        "custom:hydrocolumn-history",
+        "custom:hydrocolumn-history",
+        "custom:hydrocolumn-entities",
+        "custom:hydrocolumn-entities",
+    ]
+    assert detail_cards[0]["entities"] == [
+        {"entity": entities[f"{device_id}_ec"], "color": "#46AE58"}
+    ]
+    assert [series["color"] for series in detail_cards[2]["entities"]] == [
+        "#C6841F",
+        "#2E86C4",
+    ]
 
     confirmations = [
         node["tap_action"]["confirmation"]["text"]

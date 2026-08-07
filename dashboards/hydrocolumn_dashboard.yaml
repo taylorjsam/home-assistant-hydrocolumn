@@ -156,36 +156,41 @@ views:
   sections:
   - type: grid
     cards:
-    - type: history-graph
+    - type: custom:hydrocolumn-history
       title: EC
       hours_to_show: 24
       entities:
-      - sensor.REPLACE_hydrocolumn_ec
+      - entity: sensor.REPLACE_hydrocolumn_ec
+        color: '#46AE58'
   - type: grid
     cards:
-    - type: history-graph
+    - type: custom:hydrocolumn-history
       title: pH
       hours_to_show: 24
       entities:
-      - sensor.REPLACE_hydrocolumn_ph
+      - entity: sensor.REPLACE_hydrocolumn_ph
+        color: '#1F9E8C'
   - type: grid
     cards:
-    - type: history-graph
+    - type: custom:hydrocolumn-history
       title: Temperature
       hours_to_show: 24
       entities:
-      - sensor.REPLACE_hydrocolumn_air_temperature
-      - sensor.REPLACE_hydrocolumn_water_temperature
+      - entity: sensor.REPLACE_hydrocolumn_air_temperature
+        color: '#C6841F'
+      - entity: sensor.REPLACE_hydrocolumn_water_temperature
+        color: '#2E86C4'
   - type: grid
     cards:
-    - type: history-graph
+    - type: custom:hydrocolumn-history
       title: Humidity
       hours_to_show: 24
       entities:
-      - sensor.REPLACE_hydrocolumn_air_humidity
+      - entity: sensor.REPLACE_hydrocolumn_air_humidity
+        color: '#2E86C4'
   - type: grid
     cards:
-    - type: entities
+    - type: custom:hydrocolumn-entities
       entities:
       - entity: sensor.REPLACE_hydrocolumn_automatic_dose_total_24h
         name: Auto dose total
@@ -207,7 +212,7 @@ views:
       title: Last 24 hours
   - type: grid
     cards:
-    - type: entities
+    - type: custom:hydrocolumn-entities
       entities:
       - entity: sensor.REPLACE_hydrocolumn_controller_status
         name: Status

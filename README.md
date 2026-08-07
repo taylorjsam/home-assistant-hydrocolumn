@@ -100,15 +100,18 @@ The generated dashboard has two views, laid out with Home Assistant's grouped
   24-hour range, the nutrient bottles as refill-aware level bars, and the system
   status chips (grow light, circulation, dosing, flood, the three controls, and
   the dosing pumps)
-- **Details** — built-in history graphs (EC, pH, temperature, humidity) with
-  native hover and click-through, plus 24-hour usage and a controller summary
+- **Details** — HydroColumn-styled native history graphs (EC, pH, temperature,
+  humidity) with native hover and click-through, plus styled 24-hour usage and
+  controller summaries
 
-The health banner, sparkline tiles, system summary, level bars, and pump list are
-rendered by small `hydrocolumn-*` Lovelace cards that **ship with the integration and
-load themselves** — there is no HACS package or dashboard resource to install. They
-only read entity state and Home Assistant Recorder history; they never contact the
-controller. Every other card, including the Details history graphs, is a Home
-Assistant built-in.
+The health banner, sparkline tiles, system summary, level bars, pump list, switches,
+and Details wrappers are rendered by small `hydrocolumn-*` Lovelace cards that
+**ship with the integration and load themselves** — there is no HACS package or
+dashboard resource to install. They only read entity state and Home Assistant
+Recorder history; they never contact the controller. The Details wrappers host
+Home Assistant's built-in history graph and entity cards internally, preserving
+their native hover, more-info, and Recorder behavior while applying the forest
+surface and stable per-metric graph colors.
 
 To match HydroColumn's dark-forest look, copy the bundled theme
 [`hydrocolumn-theme.yaml`](custom_components/hydrocolumn/dashboards/hydrocolumn-theme.yaml)

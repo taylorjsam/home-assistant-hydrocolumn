@@ -96,6 +96,12 @@
     ".sw-toggle.on{background:color-mix(in srgb,var(--sw-tone) 30%," + P.well + ")}" +
     ".sw-toggle.on span{transform:translateX(138%);background:var(--sw-tone)}" +
     ".sw-toggle:focus-visible{outline:2px solid var(--sw-tone);outline-offset:2px}.sw-toggle:disabled{opacity:.55;cursor:wait}" +
+    /* styled native cards */
+    ".native{--ha-card-background:transparent;--card-background-color:" + P.card + ";--ha-card-border-width:0px;" +
+      "--ha-card-border-color:transparent;--ha-card-box-shadow:none;--primary-text-color:" + P.ink + ";" +
+      "--secondary-text-color:" + P.ink2 + ";--disabled-text-color:" + P.ink3 + ";--divider-color:" + P.line + ";" +
+      "--state-icon-color:" + P.accent + ";--state-icon-active-color:" + P.good + ";--accent-color:" + P.accent + ";--primary-color:" + P.accent + "}" +
+    ".native>*{display:block}" +
     /* chart */
     ".chart{width:100%;height:190px;display:block}" +
     ".legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:2px}" +
@@ -168,6 +174,66 @@
       paths += '<circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="3" fill="' + s.color + '"/><circle cx="' + last[0].toFixed(1) + '" cy="' + last[1].toFixed(1) + '" r="6" fill="' + s.color + '" opacity=".18"/>';
     });
     return g + paths;
+  }
+
+  // ---- styled wrappers around Home Assistant built-in cards ----
+  // The inner card is still Home Assistant's own implementation. In particular,
+  // history graphs keep their native Recorder query, hover tooltip and more-info
+  // behavior; this element only supplies the HydroColumn surface and color vars.
+  class HCNativeCard extends HTMLElement {
+    constructor() {
+      super();
+      this._root = this.attachShadow({ mode: "open" });
+      this._cfg = null; this._hass = null; this._card = null; this._generation = 0;
+    }
+    setConfig(cfg) { this._cfg = cfg; this._create(); }
+    set hass(hass) { this._hass = hass; if (this._card) this._card.hass = hass; }
+    get hass() { return this._hass; }
+    connectedCallback() { if (this._cfg && !this._card) this._create(); }
+    getCardSize() {
+      if (this._card && typeof this._card.getCardSize === "function") return this._card.getCardSize();
+      return this._nativeType() === "history-graph" ? 5 : 1 + Math.ceil((this._cfg && this._cfg.entities || []).length * 0.6);
+    }
+    getGridOptions() { return { columns: 12, rows: "auto" }; }
+    _nativeType() { return "entities"; }
+    _frame(message) {
+      this._root.innerHTML = "<style>" + CSS + "</style><ha-card class='hc native'>" + (message || "") + "</ha-card>";
+      return this._root.querySelector("ha-card");
+    }
+    async _create() {
+      if (!this._cfg || typeof window.loadCardHelpers !== "function") return;
+      var generation = ++this._generation;
+      this._card = null;
+      var frame = this._frame();
+      try {
+        var helpers = await window.loadCardHelpers();
+        if (generation !== this._generation) return;
+        var nativeCfg = Object.assign({}, this._cfg, { type: this._nativeType() });
+        var card = helpers.createCardElement(nativeCfg);
+        this._card = card;
+        if (this._hass) card.hass = this._hass;
+        frame.appendChild(card);
+      } catch (err) {
+        if (generation !== this._generation) return;
+        this._frame("<div class='muted'>Unable to load this Home Assistant card.</div>");
+        console.error("HydroColumn could not create native Lovelace card", err);
+      }
+    }
+  }
+
+  class HCHistory extends HCNativeCard {
+    setConfig(cfg) {
+      if (!cfg || !Array.isArray(cfg.entities) || !cfg.entities.length) throw new Error("hydrocolumn-history: 'entities' list is required");
+      super.setConfig(cfg);
+    }
+    _nativeType() { return "history-graph"; }
+  }
+
+  class HCEntities extends HCNativeCard {
+    setConfig(cfg) {
+      if (!cfg || !Array.isArray(cfg.entities) || !cfg.entities.length) throw new Error("hydrocolumn-entities: 'entities' list is required");
+      super.setConfig(cfg);
+    }
   }
 
   // ---- base card ----
@@ -474,6 +540,8 @@
     ["hydrocolumn-pumps", HCPumps, "HydroColumn Pumps", "Dosing pump status list"],
     ["hydrocolumn-system", HCSystem, "HydroColumn System", "Compact system status summary"],
     ["hydrocolumn-switches", HCSwitches, "HydroColumn Switches", "Three-column controller switch card"],
+    ["hydrocolumn-history", HCHistory, "HydroColumn History", "Styled Home Assistant history graph with native interactions"],
+    ["hydrocolumn-entities", HCEntities, "HydroColumn Entities", "Styled Home Assistant entity list"],
     ["hydrocolumn-chart", HCChart, "HydroColumn Chart", "History area/line chart"],
   ];
   window.customCards = window.customCards || [];
