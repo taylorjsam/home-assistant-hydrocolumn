@@ -304,7 +304,11 @@ def build_dashboard_config(
     # ---- At a glance --------------------------------------------------------
     controller_status = field("controller_status")
     status_card = (
-        {"type": "custom:hydrocolumn-status", "entity": controller_status}
+        {
+            "type": "custom:hydrocolumn-status",
+            "entity": controller_status,
+            "flood_entity": field("flood"),
+        }
         if controller_status
         else None
     )
@@ -334,7 +338,7 @@ def build_dashboard_config(
         [
             _system_item(
                 field("grow_light_output_intent"),
-                "Grow light",
+                "Lights",
                 "mdi:lightbulb-on-outline",
                 "Light on",
                 "No light",
@@ -342,7 +346,7 @@ def build_dashboard_config(
             ),
             _system_item(
                 field("circulation_output_intent"),
-                "Circulation",
+                "Pump",
                 "mdi:pump",
                 "Running",
                 "Not running",
@@ -350,20 +354,11 @@ def build_dashboard_config(
             ),
             _system_item(
                 field("automatic_dosing_ready"),
-                "Auto dosing",
+                "Dosing",
                 "mdi:shield-check-outline",
                 "Ready",
                 "Not ready",
                 COLOR_EC,
-            ),
-            _system_item(
-                field("flood"),
-                "Flood",
-                "mdi:home-flood",
-                "Detected",
-                "Dry",
-                COLOR_EC,
-                alert=True,
             ),
         ]
     )

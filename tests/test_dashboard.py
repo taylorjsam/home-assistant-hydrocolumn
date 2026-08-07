@@ -134,11 +134,12 @@ def test_dashboard_uses_resolved_renamed_entities_and_valid_yaml() -> None:
     ]
     system_card = glance_section["cards"][0]["cards"][2]
     assert [item["name"] for item in system_card["entities"]] == [
-        "Grow light",
-        "Circulation",
-        "Auto dosing",
-        "Flood",
+        "Lights",
+        "Pump",
+        "Dosing",
     ]
+    health_card = glance_section["cards"][0]["cards"][0]
+    assert health_card["flood_entity"] == entities[f"{device_id}_flood"]
     assert entities[f"{device_id}_chemistry_sample_fresh"] not in yaml.safe_dump(at_a_glance)
     switch_grid = glance_section["cards"][0]["cards"][3]
     assert switch_grid["columns"] == 3

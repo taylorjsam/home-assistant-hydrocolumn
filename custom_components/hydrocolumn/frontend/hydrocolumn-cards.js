@@ -33,6 +33,10 @@
     ".n-dot{width:11px;height:11px;border-radius:50%;background:var(--hc-tone);box-shadow:0 0 12px color-mix(in srgb,var(--hc-tone) 70%,transparent);flex:none}" +
     ".n-copy{min-width:0}.n-title{font-size:14px;font-weight:650;line-height:1.35}" +
     ".n-sub{margin-top:2px;font-size:11.5px;color:" + P.ink2 + ";line-height:1.35}" +
+    ".n-flood{margin-left:auto;display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border-radius:999px;" +
+      "background:color-mix(in srgb,var(--flood-tone) 12%," + P.well + ");color:var(--flood-tone);" +
+      "font-family:" + P.mono + ";font-size:10.5px;font-weight:600;white-space:nowrap}" +
+    ".n-flood i{width:6px;height:6px;border-radius:50%;background:var(--flood-tone);flex:none}" +
     /* stat */
     ".stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(144px,1fr));gap:12px}" +
     ".tile{position:relative;overflow:hidden;padding:13px 13px 0;min-height:112px;display:flex;flex-direction:column;" +
@@ -67,10 +71,10 @@
     ".p-state{padding:4px 8px;border-radius:999px;background:color-mix(in srgb,var(--p-tone) 12%," + P.well + ");" +
       "color:var(--p-tone);font-family:" + P.mono + ";font-size:10.5px;font-weight:600;text-transform:capitalize}" +
     /* system summary */
-    ".sys-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}" +
-    ".sys-item{appearance:none;min-width:0;display:flex;align-items:center;gap:10px;padding:12px 10px;border:1px solid " + P.line2 + ";" +
-      "border-radius:12px;background:" + P.well + ";color:" + P.ink + ";font-family:" + P.sans + ";text-align:left;cursor:pointer}" +
-    ".sys-item:hover,.sys-item:focus-visible{border-color:color-mix(in srgb,var(--sys-tone) 50%," + P.line + ");outline:none}" +
+    ".sys-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}" +
+    ".sys-item{appearance:none;min-width:0;display:flex;align-items:center;gap:9px;padding:8px 6px;border:0;" +
+      "border-radius:10px;background:transparent;color:" + P.ink + ";font-family:" + P.sans + ";text-align:left;cursor:pointer}" +
+    ".sys-item:hover,.sys-item:focus-visible{background:rgba(143,227,138,.06);outline:none}" +
     ".sys-icon{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;flex:none;background:color-mix(in srgb,var(--sys-tone) 14%," + P.card + ")}" +
     ".sys-icon ha-icon{--mdc-icon-size:19px;color:var(--sys-tone)}" +
     ".sys-copy{min-width:0}.sys-name{display:block;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
@@ -84,7 +88,8 @@
     ".muted{color:" + P.ink3 + ";font-family:" + P.mono + ";font-size:12px;padding:6px 2px}" +
     "@container(max-width:420px){.hc-pad{padding:14px 12px}.b-row{grid-template-columns:64px minmax(0,1fr) 68px;gap:8px}" +
       ".p-row{grid-template-columns:30px minmax(0,1fr) auto;gap:8px;padding:8px 4px}.p-icon{width:28px;height:28px}.p-state{padding:3px 6px;font-size:10px}" +
-      ".sys-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sys-item{padding:10px 8px}}";
+      ".notice{padding:12px 13px;gap:9px}.n-title{font-size:13px}.n-flood{padding:4px 6px;font-size:10px}" +
+      ".sys-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}.sys-item{gap:6px;padding:8px 3px}.sys-icon{width:28px;height:28px}}";
 
   var UID = 0;
 
@@ -220,7 +225,7 @@
   class HCStatus extends HCBase {
     setConfig(cfg) { if (!cfg || !cfg.entity) throw new Error("hydrocolumn-status: 'entity' is required"); super.setConfig(cfg); }
     getCardSize() { return 1; }
-    _entities() { return [this._cfg.entity]; }
+    _entities() { return [this._cfg.entity, this._cfg.flood_entity].filter(Boolean); }
     _render() {
       var s = this._so(this._cfg.entity), state = isBad(s) ? "unavailable" : String(s.state).toLowerCase();
       var variants = {
@@ -231,9 +236,14 @@
         unavailable: [P.ink3, "Controller status is unavailable.", "Waiting for the next successful update."],
       };
       var v = variants[state] || [P.warn, "Controller status: " + state, "Review the controller status entity for details."];
+      var flood = this._cfg.flood_entity ? this._so(this._cfg.flood_entity) : null;
+      var floodBad = this._cfg.flood_entity && isBad(flood), floodOn = !floodBad && flood && String(flood.state).toLowerCase() === "on";
+      var floodTone = floodBad ? P.ink3 : floodOn ? P.crit : P.good;
+      var floodLabel = floodBad ? "Flood unavailable" : floodOn ? "Flood detected" : "Flood clear";
       this._root.innerHTML = "<style>" + CSS + "</style><div class='notice' role='button' tabindex='0' style='--hc-tone:" + v[0] + "'>" +
         "<span class='n-dot'></span><div class='n-copy'><div class='n-title'>" + esc(v[1]) + "</div>" +
-        (v[2] ? "<div class='n-sub'>" + esc(v[2]) + "</div>" : "") + "</div></div>";
+        (v[2] ? "<div class='n-sub'>" + esc(v[2]) + "</div>" : "") + "</div>" +
+        (this._cfg.flood_entity ? "<span class='n-flood' style='--flood-tone:" + floodTone + "'><i></i>" + esc(floodLabel) + "</span>" : "") + "</div>";
       var self = this, notice = this._root.querySelector(".notice");
       notice.addEventListener("click", function () { self._moreInfo(self._cfg.entity); });
       notice.addEventListener("keydown", function (event) {

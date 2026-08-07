@@ -21,6 +21,7 @@ views:
       cards:
       - type: custom:hydrocolumn-status
         entity: sensor.REPLACE_hydrocolumn_controller_status
+        flood_entity: binary_sensor.REPLACE_hydrocolumn_flood
       - type: custom:hydrocolumn-stats
         metrics:
         - entity: sensor.REPLACE_hydrocolumn_ec
@@ -51,33 +52,26 @@ views:
       - type: custom:hydrocolumn-system
         entities:
         - entity: binary_sensor.REPLACE_hydrocolumn_grow_light_output_intent
-          name: Grow light
+          name: Lights
           icon: mdi:lightbulb-on-outline
           on_label: Light on
           off_label: No light
           color: '#E6B23C'
           alert: false
         - entity: binary_sensor.REPLACE_hydrocolumn_circulation_output_intent
-          name: Circulation
+          name: Pump
           icon: mdi:pump
           on_label: Running
           off_label: Not running
           color: '#2E86C4'
           alert: false
         - entity: binary_sensor.REPLACE_hydrocolumn_automatic_dosing_ready
-          name: Auto dosing
+          name: Dosing
           icon: mdi:shield-check-outline
           on_label: Ready
           off_label: Not ready
           color: '#46AE58'
           alert: false
-        - entity: binary_sensor.REPLACE_hydrocolumn_flood
-          name: Flood
-          icon: mdi:home-flood
-          on_label: Detected
-          off_label: Dry
-          color: '#46AE58'
-          alert: true
       - type: grid
         columns: 3
         square: false
