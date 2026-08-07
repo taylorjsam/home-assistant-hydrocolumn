@@ -16,6 +16,7 @@ from homeassistant.helpers import entity_registry as er
 from .const import DOMAIN, SOLUTION_ROLES
 
 DASHBOARD_THEME = "hydrocolumn"
+MAIN_CARD_SPACING = 8
 
 # Colorblind-validated series hues, reused by the bundled hydrocolumn-* cards so
 # each metric keeps a stable identity colour on the dark forest surface.
@@ -270,6 +271,9 @@ def _vertical_stack(*cards: dict[str, Any] | None) -> dict[str, Any] | None:
     content = _cards(*cards)
     if not content:
         return None
+    for card in content[:-1]:
+        if str(card.get("type", "")).startswith("custom:hydrocolumn-"):
+            card["spacing_after"] = MAIN_CARD_SPACING
     return {
         "type": "vertical-stack",
         "cards": content,

@@ -119,6 +119,10 @@
   function num(x) { var n = Number(x); return isFinite(n) ? n : null; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function isBad(s) { return !s || s.state === "unavailable" || s.state === "unknown" || s.state === "" || s.state == null; }
+  function applySpacing(element, cfg) {
+    var spacing = Number(cfg && cfg.spacing_after);
+    element.style.marginBlockEnd = isFinite(spacing) && spacing > 0 ? spacing + "px" : "";
+  }
 
   // ---- SVG drawing (ported from the verified concept) ----
   function sparkSVG(vals, color, w, h) {
@@ -186,7 +190,7 @@
       this._root = this.attachShadow({ mode: "open" });
       this._cfg = null; this._hass = null; this._card = null; this._generation = 0;
     }
-    setConfig(cfg) { this._cfg = cfg; this._create(); }
+    setConfig(cfg) { this._cfg = cfg; applySpacing(this, cfg); this._create(); }
     set hass(hass) { this._hass = hass; if (this._card) this._card.hass = hass; }
     get hass() { return this._hass; }
     connectedCallback() { if (this._cfg && !this._card) this._create(); }
@@ -244,7 +248,7 @@
       this._cfg = null; this._hass = null; this._hist = {}; this._histAt = 0;
       this._sig = ""; this._fetching = false; this._dead = false;
     }
-    setConfig(cfg) { this._cfg = cfg || {}; this._sig = ""; if (this._hass) this._update(true); }
+    setConfig(cfg) { this._cfg = cfg || {}; applySpacing(this, cfg); this._sig = ""; if (this._hass) this._update(true); }
     set hass(hass) { this._hass = hass; this._update(false); }
     get hass() { return this._hass; }
     getCardSize() { return 3; }

@@ -135,6 +135,9 @@ def test_dashboard_uses_resolved_renamed_entities_and_valid_yaml() -> None:
         "custom:hydrocolumn-system",
         "custom:hydrocolumn-switches",
     ]
+    assert [
+        card.get("spacing_after") for card in glance_section["cards"][0]["cards"]
+    ] == [8, 8, 8, None]
     system_card = glance_section["cards"][0]["cards"][2]
     assert [item["name"] for item in system_card["entities"]] == [
         "Lights",
@@ -148,6 +151,9 @@ def test_dashboard_uses_resolved_renamed_entities_and_valid_yaml() -> None:
     assert len(switch_card["entities"]) == 3
     right_column_types = [card["type"] for card in glance_section["cards"][1]["cards"]]
     assert right_column_types == ["custom:hydrocolumn-bars", "custom:hydrocolumn-pumps"]
+    assert [
+        card.get("spacing_after") for card in glance_section["cards"][1]["cards"]
+    ] == [8, None]
 
     # Details cards share the forest surface while the graph wrapper delegates
     # rendering and interactions to Home Assistant's native history graph.
