@@ -45,49 +45,6 @@ views:
         digits: 1
         color: '#3FA7DE'
       hours: 24
-  - type: grid
-    cards:
-    - type: custom:hydrocolumn-bars
-      low: 20
-      warn: 30
-      bars:
-      - value: sensor.REPLACE_hydrocolumn_solution_micro_percentage
-        name: Micro
-        color: '#8E24AA'
-        secondary: sensor.REPLACE_hydrocolumn_solution_micro_remaining
-      - value: sensor.REPLACE_hydrocolumn_solution_gro_percentage
-        name: Gro
-        color: '#43A047'
-        secondary: sensor.REPLACE_hydrocolumn_solution_gro_remaining
-      - value: sensor.REPLACE_hydrocolumn_solution_bloom_percentage
-        name: Bloom
-        color: '#FF4FA3'
-        secondary: sensor.REPLACE_hydrocolumn_solution_bloom_remaining
-      - value: sensor.REPLACE_hydrocolumn_solution_ph_down_percentage
-        name: pH Down
-        color: '#FF6D00'
-        secondary: sensor.REPLACE_hydrocolumn_solution_ph_down_remaining
-      - value: sensor.REPLACE_hydrocolumn_solution_ph_up_percentage
-        name: pH Up
-        color: '#2979FF'
-        secondary: sensor.REPLACE_hydrocolumn_solution_ph_up_remaining
-      title: Nutrient reserves
-      aux: low < 20%
-    - type: custom:hydrocolumn-pumps
-      title: Dosing pumps
-      entities:
-      - entity: sensor.REPLACE_hydrocolumn_pump_1_status
-        name: Pump 1
-      - entity: sensor.REPLACE_hydrocolumn_pump_2_status
-        name: Pump 2
-      - entity: sensor.REPLACE_hydrocolumn_pump_3_status
-        name: Pump 3
-      - entity: sensor.REPLACE_hydrocolumn_pump_4_status
-        name: Pump 4
-      - entity: sensor.REPLACE_hydrocolumn_pump_5_status
-        name: Pump 5
-  - type: grid
-    cards:
     - type: heading
       heading: System status
       icon: mdi:gauge
@@ -143,6 +100,47 @@ views:
       - type: tile
         entity: binary_sensor.REPLACE_hydrocolumn_flood
         name: Flood
+  - type: grid
+    cards:
+    - type: custom:hydrocolumn-bars
+      low: 20
+      warn: 30
+      bars:
+      - value: sensor.REPLACE_hydrocolumn_solution_micro_percentage
+        name: Micro
+        color: '#8E24AA'
+        secondary: sensor.REPLACE_hydrocolumn_solution_micro_remaining
+      - value: sensor.REPLACE_hydrocolumn_solution_gro_percentage
+        name: Gro
+        color: '#43A047'
+        secondary: sensor.REPLACE_hydrocolumn_solution_gro_remaining
+      - value: sensor.REPLACE_hydrocolumn_solution_bloom_percentage
+        name: Bloom
+        color: '#FF4FA3'
+        secondary: sensor.REPLACE_hydrocolumn_solution_bloom_remaining
+      - value: sensor.REPLACE_hydrocolumn_solution_ph_down_percentage
+        name: pH Down
+        color: '#FF6D00'
+        secondary: sensor.REPLACE_hydrocolumn_solution_ph_down_remaining
+      - value: sensor.REPLACE_hydrocolumn_solution_ph_up_percentage
+        name: pH Up
+        color: '#2979FF'
+        secondary: sensor.REPLACE_hydrocolumn_solution_ph_up_remaining
+      title: Nutrient reserves
+      aux: low < 20%
+    - type: custom:hydrocolumn-pumps
+      title: Dosing pumps
+      entities:
+      - entity: sensor.REPLACE_hydrocolumn_pump_1_status
+        name: Pump 1
+      - entity: sensor.REPLACE_hydrocolumn_pump_2_status
+        name: Pump 2
+      - entity: sensor.REPLACE_hydrocolumn_pump_3_status
+        name: Pump 3
+      - entity: sensor.REPLACE_hydrocolumn_pump_4_status
+        name: Pump 4
+      - entity: sensor.REPLACE_hydrocolumn_pump_5_status
+        name: Pump 5
 - title: Details
   path: details
   icon: mdi:chart-line

@@ -220,22 +220,6 @@ def _grid(cards: list[dict[str, Any]], columns: int) -> dict[str, Any]:
     return {"type": "grid", "columns": columns, "square": False, "cards": cards}
 
 
-def _panel(
-    title: str,
-    icon: str | None,
-    *cards: dict[str, Any] | None,
-) -> dict[str, Any] | None:
-    """Group a heading with its content as one dashboard section.
-
-    Returns ``None`` when every card resolved empty so the section is omitted.
-    """
-
-    content = _cards(*cards)
-    if not content:
-        return None
-    return {"type": "grid", "cards": [_heading(title, icon), *content]}
-
-
 def _section(card: dict[str, Any] | None) -> dict[str, Any] | None:
     """Wrap a single self-titled card as its own dashboard section."""
 
@@ -295,10 +279,6 @@ def build_dashboard_config(
             (field("reservoir_level"), "Reservoir", 1, COLOR_RESERVOIR),
         ]
     )
-    # The health banner and live readings stand on their own without a redundant
-    # section heading.
-    live_panel = _section_group(status_card, stats_card)
-
     bottle_rows = [
         (
             field(f"solution_{role}_percentage"),
@@ -321,16 +301,20 @@ def build_dashboard_config(
         _tile(field("flood"), "Flood"),
     )
     pump_rows = [(field(f"pump_{channel}_status"), f"Pump {channel}") for channel in range(1, 6)]
-    status_panel = _panel(
-        "System status",
-        "mdi:gauge",
-        _grid(chip_tiles, 4) if chip_tiles else None,
+    status_grid = _grid(chip_tiles, 4) if chip_tiles else None
+    # Each desktop column is one independent vertical stack. This avoids the
+    # sections grid aligning System status below the taller right-hand column.
+    live_and_system_panel = _section_group(
+        status_card,
+        stats_card,
+        _heading("System status", "mdi:gauge") if status_grid else None,
+        status_grid,
     )
     # Keeping both right-column cards in one section prevents the sections grid
     # from reserving empty space beneath the shorter nutrient card.
     reserves_and_pumps_panel = _section_group(nutrient_card, _pumps(pump_rows))
 
-    glance_sections = _cards(live_panel, reserves_and_pumps_panel, status_panel)
+    glance_sections = _cards(live_and_system_panel, reserves_and_pumps_panel)
 
     # ---- Details ------------------------------------------------------------
     detail_sections = _cards(
