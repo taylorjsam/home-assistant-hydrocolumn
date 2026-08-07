@@ -140,26 +140,22 @@ def _stats(
     return {"type": "custom:hydrocolumn-stats", "metrics": resolved, "hours": hours}
 
 
-def _chart(
+def _history_graph(
     title: str,
-    series: list[tuple[str | None, str, str]],
+    entity_ids: list[str | None],
     *,
     hours: int = 24,
 ) -> dict[str, Any] | None:
-    """A bundled hydrocolumn-chart card over one or more resolved entities."""
+    """A built-in Home Assistant history graph (native hover / click-through)."""
 
-    resolved = [
-        {"entity": eid, "name": name, "color": color}
-        for eid, name, color in series
-        if eid
-    ]
-    if not resolved:
+    ids = [eid for eid in entity_ids if eid]
+    if not ids:
         return None
     return {
-        "type": "custom:hydrocolumn-chart",
+        "type": "history-graph",
         "title": title,
-        "hours": hours,
-        "series": resolved,
+        "hours_to_show": hours,
+        "entities": ids,
     }
 
 
@@ -285,26 +281,10 @@ def build_dashboard_config(
             (field("water_temperature"), "Water temp", 1, COLOR_WATER),
             (field("air_temperature"), "Air temp", 1, COLOR_AIR),
             (field("air_humidity"), "Humidity", 1, COLOR_HUMIDITY),
+            (field("reservoir_level"), "Reservoir", 1, COLOR_RESERVOIR),
         ]
     )
     live_panel = _panel("Live status", "mdi:leaf", status_card, stats_card)
-
-    reservoir_inner = _cards(
-        _stat(field("reservoir_level"), "Reservoir level", digits=1, color=COLOR_RESERVOIR),
-        _entities_card(
-            None,
-            [
-                (field("reservoir_volume"), "Volume"),
-                (field("reservoir_refills_24h"), "Refills (24h)"),
-                (field("main_pump_runtime_24h"), "Circulation runtime (24h)"),
-            ],
-        ),
-    )
-    reservoir_panel = _panel(
-        "Reservoir",
-        "mdi:cup-water-outline",
-        _grid(reservoir_inner, len(reservoir_inner)) if reservoir_inner else None,
-    )
 
     bottle_rows = [
         (
@@ -337,22 +317,19 @@ def build_dashboard_config(
         _entities_card("Dosing pumps", pump_rows),
     )
 
-    glance_sections = _cards(live_panel, reservoir_panel, nutrient_panel, status_panel)
+    glance_sections = _cards(live_panel, nutrient_panel, status_panel)
 
     # ---- Details ------------------------------------------------------------
     detail_sections = _cards(
-        _section(_chart("EC", [(field("ec"), "EC", COLOR_EC)])),
-        _section(_chart("pH", [(field("ph"), "pH", COLOR_PH)])),
+        _section(_history_graph("EC", [field("ec")])),
+        _section(_history_graph("pH", [field("ph")])),
         _section(
-            _chart(
+            _history_graph(
                 "Temperature",
-                [
-                    (field("air_temperature"), "Air", COLOR_AIR),
-                    (field("water_temperature"), "Water", COLOR_WATER),
-                ],
+                [field("air_temperature"), field("water_temperature")],
             )
         ),
-        _section(_chart("Humidity", [(field("air_humidity"), "RH", COLOR_HUMIDITY)])),
+        _section(_history_graph("Humidity", [field("air_humidity")])),
         _section(
             _entities_card(
                 "Last 24 hours",
