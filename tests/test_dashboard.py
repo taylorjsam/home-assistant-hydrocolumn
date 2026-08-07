@@ -109,6 +109,7 @@ def test_dashboard_uses_resolved_renamed_entities_and_valid_yaml() -> None:
     assert all(card_type.startswith("custom:hydrocolumn-") for card_type in custom_types)
     assert "custom:hydrocolumn-status" in custom_types
     assert "custom:hydrocolumn-system" in custom_types
+    assert "custom:hydrocolumn-switches" in custom_types
     assert "custom:hydrocolumn-pumps" in custom_types
 
     # One spanning section contains two independent vertical stacks. This avoids
@@ -130,7 +131,7 @@ def test_dashboard_uses_resolved_renamed_entities_and_valid_yaml() -> None:
         "custom:hydrocolumn-status",
         "custom:hydrocolumn-stats",
         "custom:hydrocolumn-system",
-        "grid",
+        "custom:hydrocolumn-switches",
     ]
     system_card = glance_section["cards"][0]["cards"][2]
     assert [item["name"] for item in system_card["entities"]] == [
@@ -141,9 +142,8 @@ def test_dashboard_uses_resolved_renamed_entities_and_valid_yaml() -> None:
     health_card = glance_section["cards"][0]["cards"][0]
     assert health_card["flood_entity"] == entities[f"{device_id}_flood"]
     assert entities[f"{device_id}_chemistry_sample_fresh"] not in yaml.safe_dump(at_a_glance)
-    switch_grid = glance_section["cards"][0]["cards"][3]
-    assert switch_grid["columns"] == 3
-    assert len(switch_grid["cards"]) == 3
+    switch_card = glance_section["cards"][0]["cards"][3]
+    assert len(switch_card["entities"]) == 3
     right_column_types = [card["type"] for card in glance_section["cards"][1]["cards"]]
     assert right_column_types == ["custom:hydrocolumn-bars", "custom:hydrocolumn-pumps"]
 

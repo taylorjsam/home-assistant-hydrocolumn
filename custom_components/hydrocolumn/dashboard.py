@@ -60,25 +60,26 @@ def _entity(entities: dict[str, str], device_id: str, key: str) -> str | None:
     return entities.get(f"{device_id}_{key}")
 
 
-def _tile(
+def _switch_item(
     entity_id: str | None,
     name: str,
     *,
-    confirmation: str | None = None,
-    color: str | None = None,
+    icon: str,
+    confirmation: str,
+    color: str,
 ) -> dict[str, Any] | None:
     if not entity_id:
         return None
-    card: dict[str, Any] = {"type": "tile", "entity": entity_id, "name": name}
-    if color is not None:
-        card["color"] = color
-    if confirmation is not None:
-        card["features"] = [{"type": "toggle"}]
-        card["tap_action"] = {
+    return {
+        "entity": entity_id,
+        "name": name,
+        "icon": icon,
+        "color": color,
+        "tap_action": {
             "action": "toggle",
             "confirmation": {"text": confirmation},
-        }
-    return card
+        },
+    }
 
 
 def _cards(*cards: dict[str, Any] | None) -> list[dict[str, Any]]:
@@ -239,6 +240,15 @@ def _system_summary(items: list[dict[str, Any] | None]) -> dict[str, Any] | None
     return {"type": "custom:hydrocolumn-system", "entities": resolved}
 
 
+def _switches(items: list[dict[str, Any] | None]) -> dict[str, Any] | None:
+    """Build the bundled three-control switch card."""
+
+    resolved = [item for item in items if item is not None]
+    if not resolved:
+        return None
+    return {"type": "custom:hydrocolumn-switches", "entities": resolved}
+
+
 def _heading(title: str, icon: str | None = None) -> dict[str, Any]:
     """A section title row (built-in heading card, no frontend dependency)."""
 
@@ -246,12 +256,6 @@ def _heading(title: str, icon: str | None = None) -> dict[str, Any]:
     if icon:
         card["icon"] = icon
     return card
-
-
-def _grid(cards: list[dict[str, Any]], columns: int) -> dict[str, Any]:
-    """Arrange small cards in a fixed-column grid inside a section."""
-
-    return {"type": "grid", "columns": columns, "square": False, "cards": cards}
 
 
 def _section(card: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -362,18 +366,37 @@ def build_dashboard_config(
             ),
         ]
     )
-    switch_tiles = _cards(
-        _tile(field("battery_backup_mode"), "Battery backup", confirmation=battery_confirm),
-        _tile(field("nutrient_dosing_enabled"), "Nutrient dosing", confirmation=nutrient_confirm),
-        _tile(field("ph_dosing_enabled"), "pH dosing", confirmation=ph_confirm),
+    switch_card = _switches(
+        [
+            _switch_item(
+                field("battery_backup_mode"),
+                "Battery backup",
+                icon="mdi:battery-heart-variant",
+                confirmation=battery_confirm,
+                color="#8AA890",
+            ),
+            _switch_item(
+                field("nutrient_dosing_enabled"),
+                "Nutrient dosing",
+                icon="mdi:flask-plus-outline",
+                confirmation=nutrient_confirm,
+                color=COLOR_AIR,
+            ),
+            _switch_item(
+                field("ph_dosing_enabled"),
+                "pH dosing",
+                icon="mdi:ph",
+                confirmation=ph_confirm,
+                color=COLOR_AIR,
+            ),
+        ]
     )
     pump_rows = [(field(f"pump_{channel}_status"), f"Pump {channel}") for channel in range(1, 6)]
-    switch_grid = _grid(switch_tiles, 3) if switch_tiles else None
     live_and_system_stack = _vertical_stack(
         status_card,
         stats_card,
         system_card,
-        switch_grid,
+        switch_card,
     )
     reserves_and_pumps_stack = _vertical_stack(nutrient_card, _pumps(pump_rows))
 

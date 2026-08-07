@@ -80,6 +80,22 @@
     ".sys-copy{min-width:0}.sys-name{display:block;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
     ".sys-state{display:flex;align-items:center;gap:5px;margin-top:3px;color:" + P.ink2 + ";font-size:10.5px;white-space:nowrap}" +
     ".sys-state i{width:6px;height:6px;border-radius:50%;background:var(--sys-tone);flex:none}" +
+    /* switches */
+    ".sw-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}" +
+    ".sw-item{min-width:0;padding:10px;border-radius:12px;background:color-mix(in srgb," + P.well + " 82%,transparent)}" +
+    ".sw-info{appearance:none;width:100%;min-width:0;display:flex;align-items:center;gap:9px;padding:0 1px 9px;border:0;background:transparent;" +
+      "color:" + P.ink + ";font-family:" + P.sans + ";text-align:left;cursor:pointer}" +
+    ".sw-info:focus-visible{outline:1px solid var(--sw-tone);outline-offset:3px;border-radius:7px}" +
+    ".sw-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:10px;flex:none;background:color-mix(in srgb,var(--sw-tone) 17%," + P.card + ")}" +
+    ".sw-icon ha-icon{--mdc-icon-size:18px;color:var(--sw-tone)}" +
+    ".sw-copy{min-width:0}.sw-name{display:block;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+    ".sw-state{display:block;margin-top:2px;color:" + P.ink2 + ";font-size:10.5px}" +
+    ".sw-toggle{appearance:none;position:relative;width:100%;height:34px;padding:3px;border:0;border-radius:17px;" +
+      "background:color-mix(in srgb," + P.ink3 + " 22%," + P.well + ");cursor:pointer;transition:background .18s ease}" +
+    ".sw-toggle span{display:block;width:42%;height:28px;border-radius:14px;background:" + P.ink2 + ";transition:transform .18s ease,background .18s ease}" +
+    ".sw-toggle.on{background:color-mix(in srgb,var(--sw-tone) 30%," + P.well + ")}" +
+    ".sw-toggle.on span{transform:translateX(138%);background:var(--sw-tone)}" +
+    ".sw-toggle:focus-visible{outline:2px solid var(--sw-tone);outline-offset:2px}.sw-toggle:disabled{opacity:.55;cursor:wait}" +
     /* chart */
     ".chart{width:100%;height:190px;display:block}" +
     ".legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:2px}" +
@@ -89,7 +105,8 @@
     "@container(max-width:420px){.hc-pad{padding:14px 12px}.b-row{grid-template-columns:64px minmax(0,1fr) 68px;gap:8px}" +
       ".p-row{grid-template-columns:30px minmax(0,1fr) auto;gap:8px;padding:8px 4px}.p-icon{width:28px;height:28px}.p-state{padding:3px 6px;font-size:10px}" +
       ".notice{padding:12px 13px;gap:9px}.n-title{font-size:13px}.n-flood{padding:4px 6px;font-size:10px}" +
-      ".sys-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}.sys-item{gap:6px;padding:8px 3px}.sys-icon{width:28px;height:28px}}";
+      ".sys-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}.sys-item{gap:6px;padding:8px 3px}.sys-icon{width:28px;height:28px}" +
+      ".sw-grid{gap:4px}.sw-item{padding:8px 5px}.sw-info{gap:5px}.sw-icon{width:27px;height:27px}.sw-name{font-size:11px}}";
 
   var UID = 0;
 
@@ -387,6 +404,44 @@
     }
   }
 
+  // ---- hydrocolumn-switches ----
+  class HCSwitches extends HCBase {
+    setConfig(cfg) { if (!cfg || !Array.isArray(cfg.entities)) throw new Error("hydrocolumn-switches: 'entities' list is required"); super.setConfig(cfg); }
+    getCardSize() { return 3; }
+    _entities() { return this._cfg.entities.map(function (item) { return item.entity; }).filter(Boolean); }
+    _render() {
+      var self = this;
+      var items = this._cfg.entities.map(function (item) {
+        var s = self._so(item.entity), unavailable = isBad(s);
+        var on = !unavailable && String(s.state).toLowerCase() === "on";
+        var tone = item.color || P.accent;
+        var state = unavailable ? "Unavailable" : on ? "On" : "Off";
+        return "<div class='sw-item' style='--sw-tone:" + tone + "'>" +
+          "<button class='sw-info' data-more='" + esc(item.entity) + "'><span class='sw-icon'><ha-icon icon='" + esc(item.icon || "mdi:toggle-switch") + "'></ha-icon></span>" +
+          "<span class='sw-copy'><span class='sw-name'>" + esc(item.name || item.entity) + "</span><span class='sw-state'>" + state + "</span></span></button>" +
+          "<button class='sw-toggle" + (on ? " on" : "") + "' data-toggle='" + esc(item.entity) + "' aria-pressed='" + on + "' aria-label='Toggle " + esc(item.name || item.entity) + "'" + (unavailable ? " disabled" : "") + "><span></span></button></div>";
+      }).join("");
+      this._shell("<div class='sw-grid'>" + items + "</div>");
+      this._root.querySelectorAll("[data-more]").forEach(function (button) {
+        button.addEventListener("click", function () { self._moreInfo(button.dataset.more); });
+      });
+      this._root.querySelectorAll("[data-toggle]").forEach(function (button) {
+        button.addEventListener("click", async function () {
+          var entityId = button.dataset.toggle;
+          var cfg = self._cfg.entities.find(function (item) { return item.entity === entityId; });
+          var message = cfg && cfg.tap_action && cfg.tap_action.confirmation && cfg.tap_action.confirmation.text;
+          if (message && !window.confirm(message)) return;
+          button.disabled = true;
+          try {
+            await self._hass.callService("switch", button.classList.contains("on") ? "turn_off" : "turn_on", { entity_id: entityId });
+          } finally {
+            button.disabled = false;
+          }
+        });
+      });
+    }
+  }
+
   // ---- hydrocolumn-chart ----
   class HCChart extends HCBase {
     setConfig(cfg) { if (!cfg || !Array.isArray(cfg.series) || !cfg.series.length) throw new Error("hydrocolumn-chart: 'series' list is required"); super.setConfig(cfg); }
@@ -418,6 +473,7 @@
     ["hydrocolumn-bars", HCBars, "HydroColumn Bars", "Level bars with low/refill thresholds"],
     ["hydrocolumn-pumps", HCPumps, "HydroColumn Pumps", "Dosing pump status list"],
     ["hydrocolumn-system", HCSystem, "HydroColumn System", "Compact system status summary"],
+    ["hydrocolumn-switches", HCSwitches, "HydroColumn Switches", "Three-column controller switch card"],
     ["hydrocolumn-chart", HCChart, "HydroColumn Chart", "History area/line chart"],
   ];
   window.customCards = window.customCards || [];

@@ -72,34 +72,29 @@ views:
           off_label: Not ready
           color: '#46AE58'
           alert: false
-      - type: grid
-        columns: 3
-        square: false
-        cards:
-        - type: tile
-          entity: switch.REPLACE_hydrocolumn_battery_backup_mode
+      - type: custom:hydrocolumn-switches
+        entities:
+        - entity: switch.REPLACE_hydrocolumn_battery_backup_mode
           name: Battery backup
-          features:
-          - type: toggle
+          icon: mdi:battery-heart-variant
+          color: '#8AA890'
           tap_action:
             action: toggle
             confirmation:
               text: Change Battery Backup Mode? This changes lighting, dosing, and the circulation schedule.
-        - type: tile
-          entity: switch.REPLACE_hydrocolumn_nutrient_dosing_enabled
+        - entity: switch.REPLACE_hydrocolumn_nutrient_dosing_enabled
           name: Nutrient dosing
-          features:
-          - type: toggle
+          icon: mdi:flask-plus-outline
+          color: '#C6841F'
           tap_action:
             action: toggle
             confirmation:
               text: Change nutrient automatic dosing? Enabling may run commissioned pumps after the controller
                 completes its safety refresh.
-        - type: tile
-          entity: switch.REPLACE_hydrocolumn_ph_dosing_enabled
+        - entity: switch.REPLACE_hydrocolumn_ph_dosing_enabled
           name: pH dosing
-          features:
-          - type: toggle
+          icon: mdi:ph
+          color: '#C6841F'
           tap_action:
             action: toggle
             confirmation:
