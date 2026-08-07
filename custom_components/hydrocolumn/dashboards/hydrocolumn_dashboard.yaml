@@ -15,132 +15,141 @@ views:
   theme: hydrocolumn
   sections:
   - type: grid
+    column_span: 2
     cards:
-    - type: custom:hydrocolumn-status
-      entity: sensor.REPLACE_hydrocolumn_controller_status
-    - type: custom:hydrocolumn-stats
-      metrics:
-      - entity: sensor.REPLACE_hydrocolumn_ec
-        name: EC
-        digits: 2
-        color: '#46AE58'
-      - entity: sensor.REPLACE_hydrocolumn_ph
-        name: pH
-        digits: 2
-        color: '#1F9E8C'
-      - entity: sensor.REPLACE_hydrocolumn_water_temperature
-        name: Water temp
-        digits: 1
-        color: '#2E86C4'
-      - entity: sensor.REPLACE_hydrocolumn_air_temperature
-        name: Air temp
-        digits: 1
-        color: '#C6841F'
-      - entity: sensor.REPLACE_hydrocolumn_air_humidity
-        name: Humidity
-        digits: 1
-        color: '#2E86C4'
-      - entity: sensor.REPLACE_hydrocolumn_reservoir_level
-        name: Reservoir
-        digits: 1
-        color: '#3FA7DE'
-      hours: 24
-    - type: heading
-      heading: System status
-      icon: mdi:gauge
-    - type: grid
-      columns: 4
-      square: false
+    - type: vertical-stack
       cards:
-      - type: tile
-        entity: binary_sensor.REPLACE_hydrocolumn_grow_light_output_intent
-        name: Grow light
-        color: amber
-      - type: tile
-        entity: binary_sensor.REPLACE_hydrocolumn_circulation_output_intent
-        name: Circulation
-        color: light-blue
-      - type: tile
-        entity: binary_sensor.REPLACE_hydrocolumn_automatic_dosing_ready
-        name: Auto dosing
-        color: green
-      - type: tile
-        entity: binary_sensor.REPLACE_hydrocolumn_chemistry_sample_fresh
-        name: Chemistry
-        color: teal
-      - type: tile
-        entity: switch.REPLACE_hydrocolumn_battery_backup_mode
-        name: Battery backup
-        features:
-        - type: toggle
-        tap_action:
-          action: toggle
-          confirmation:
-            text: Change Battery Backup Mode? This changes lighting, dosing, and the circulation schedule.
-      - type: tile
-        entity: switch.REPLACE_hydrocolumn_nutrient_dosing_enabled
-        name: Nutrient dosing
-        features:
-        - type: toggle
-        tap_action:
-          action: toggle
-          confirmation:
-            text: Change nutrient automatic dosing? Enabling may run commissioned pumps after the controller
-              completes its safety refresh.
-      - type: tile
-        entity: switch.REPLACE_hydrocolumn_ph_dosing_enabled
-        name: pH dosing
-        features:
-        - type: toggle
-        tap_action:
-          action: toggle
-          confirmation:
-            text: Change pH automatic dosing? Enabling may run commissioned correction pumps after the
-              controller completes its safety refresh.
-      - type: tile
-        entity: binary_sensor.REPLACE_hydrocolumn_flood
-        name: Flood
-  - type: grid
-    cards:
-    - type: custom:hydrocolumn-bars
-      low: 20
-      warn: 30
-      bars:
-      - value: sensor.REPLACE_hydrocolumn_solution_micro_percentage
-        name: Micro
-        color: '#8E24AA'
-        secondary: sensor.REPLACE_hydrocolumn_solution_micro_remaining
-      - value: sensor.REPLACE_hydrocolumn_solution_gro_percentage
-        name: Gro
-        color: '#43A047'
-        secondary: sensor.REPLACE_hydrocolumn_solution_gro_remaining
-      - value: sensor.REPLACE_hydrocolumn_solution_bloom_percentage
-        name: Bloom
-        color: '#FF4FA3'
-        secondary: sensor.REPLACE_hydrocolumn_solution_bloom_remaining
-      - value: sensor.REPLACE_hydrocolumn_solution_ph_down_percentage
-        name: pH Down
-        color: '#FF6D00'
-        secondary: sensor.REPLACE_hydrocolumn_solution_ph_down_remaining
-      - value: sensor.REPLACE_hydrocolumn_solution_ph_up_percentage
-        name: pH Up
-        color: '#2979FF'
-        secondary: sensor.REPLACE_hydrocolumn_solution_ph_up_remaining
-      title: Nutrient reserves
-      aux: low < 20%
-    - type: custom:hydrocolumn-pumps
-      title: Dosing pumps
-      entities:
-      - entity: sensor.REPLACE_hydrocolumn_pump_1_status
-        name: Pump 1
-      - entity: sensor.REPLACE_hydrocolumn_pump_2_status
-        name: Pump 2
-      - entity: sensor.REPLACE_hydrocolumn_pump_3_status
-        name: Pump 3
-      - entity: sensor.REPLACE_hydrocolumn_pump_4_status
-        name: Pump 4
-      - entity: sensor.REPLACE_hydrocolumn_pump_5_status
-        name: Pump 5
+      - type: custom:hydrocolumn-status
+        entity: sensor.REPLACE_hydrocolumn_controller_status
+      - type: custom:hydrocolumn-stats
+        metrics:
+        - entity: sensor.REPLACE_hydrocolumn_ec
+          name: EC
+          digits: 2
+          color: '#46AE58'
+        - entity: sensor.REPLACE_hydrocolumn_ph
+          name: pH
+          digits: 2
+          color: '#1F9E8C'
+        - entity: sensor.REPLACE_hydrocolumn_water_temperature
+          name: Water temp
+          digits: 1
+          color: '#2E86C4'
+        - entity: sensor.REPLACE_hydrocolumn_air_temperature
+          name: Air temp
+          digits: 1
+          color: '#C6841F'
+        - entity: sensor.REPLACE_hydrocolumn_air_humidity
+          name: Humidity
+          digits: 1
+          color: '#2E86C4'
+        - entity: sensor.REPLACE_hydrocolumn_reservoir_level
+          name: Reservoir
+          digits: 1
+          color: '#3FA7DE'
+        hours: 24
+      - type: heading
+        heading: System status
+        icon: mdi:gauge
+      - type: grid
+        columns: 4
+        square: false
+        cards:
+        - type: tile
+          entity: binary_sensor.REPLACE_hydrocolumn_grow_light_output_intent
+          name: Grow light
+          color: amber
+        - type: tile
+          entity: binary_sensor.REPLACE_hydrocolumn_circulation_output_intent
+          name: Circulation
+          color: light-blue
+        - type: tile
+          entity: binary_sensor.REPLACE_hydrocolumn_automatic_dosing_ready
+          name: Auto dosing
+          color: green
+        - type: tile
+          entity: binary_sensor.REPLACE_hydrocolumn_chemistry_sample_fresh
+          name: Chemistry
+          color: teal
+        - type: tile
+          entity: switch.REPLACE_hydrocolumn_battery_backup_mode
+          name: Battery backup
+          features:
+          - type: toggle
+          tap_action:
+            action: toggle
+            confirmation:
+              text: Change Battery Backup Mode? This changes lighting, dosing, and the circulation schedule.
+        - type: tile
+          entity: switch.REPLACE_hydrocolumn_nutrient_dosing_enabled
+          name: Nutrient dosing
+          features:
+          - type: toggle
+          tap_action:
+            action: toggle
+            confirmation:
+              text: Change nutrient automatic dosing? Enabling may run commissioned pumps after the controller
+                completes its safety refresh.
+        - type: tile
+          entity: switch.REPLACE_hydrocolumn_ph_dosing_enabled
+          name: pH dosing
+          features:
+          - type: toggle
+          tap_action:
+            action: toggle
+            confirmation:
+              text: Change pH automatic dosing? Enabling may run commissioned correction pumps after the
+                controller completes its safety refresh.
+        - type: tile
+          entity: binary_sensor.REPLACE_hydrocolumn_flood
+          name: Flood
+      grid_options:
+        columns: 12
+        rows: auto
+    - type: vertical-stack
+      cards:
+      - type: custom:hydrocolumn-bars
+        low: 20
+        warn: 30
+        bars:
+        - value: sensor.REPLACE_hydrocolumn_solution_micro_percentage
+          name: Micro
+          color: '#8E24AA'
+          secondary: sensor.REPLACE_hydrocolumn_solution_micro_remaining
+        - value: sensor.REPLACE_hydrocolumn_solution_gro_percentage
+          name: Gro
+          color: '#43A047'
+          secondary: sensor.REPLACE_hydrocolumn_solution_gro_remaining
+        - value: sensor.REPLACE_hydrocolumn_solution_bloom_percentage
+          name: Bloom
+          color: '#FF4FA3'
+          secondary: sensor.REPLACE_hydrocolumn_solution_bloom_remaining
+        - value: sensor.REPLACE_hydrocolumn_solution_ph_down_percentage
+          name: pH Down
+          color: '#FF6D00'
+          secondary: sensor.REPLACE_hydrocolumn_solution_ph_down_remaining
+        - value: sensor.REPLACE_hydrocolumn_solution_ph_up_percentage
+          name: pH Up
+          color: '#2979FF'
+          secondary: sensor.REPLACE_hydrocolumn_solution_ph_up_remaining
+        title: Nutrient reserves
+        aux: low < 20%
+      - type: custom:hydrocolumn-pumps
+        title: Dosing pumps
+        entities:
+        - entity: sensor.REPLACE_hydrocolumn_pump_1_status
+          name: Pump 1
+        - entity: sensor.REPLACE_hydrocolumn_pump_2_status
+          name: Pump 2
+        - entity: sensor.REPLACE_hydrocolumn_pump_3_status
+          name: Pump 3
+        - entity: sensor.REPLACE_hydrocolumn_pump_4_status
+          name: Pump 4
+        - entity: sensor.REPLACE_hydrocolumn_pump_5_status
+          name: Pump 5
+      grid_options:
+        columns: 12
+        rows: auto
 - title: Details
   path: details
   icon: mdi:chart-line

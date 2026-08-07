@@ -226,11 +226,17 @@ def _section(card: dict[str, Any] | None) -> dict[str, Any] | None:
     return {"type": "grid", "cards": [card]} if card else None
 
 
-def _section_group(*cards: dict[str, Any] | None) -> dict[str, Any] | None:
-    """Keep related cards together in one dashboard section."""
+def _vertical_stack(*cards: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Keep one responsive dashboard column in a built-in vertical stack."""
 
     content = _cards(*cards)
-    return {"type": "grid", "cards": content} if content else None
+    if not content:
+        return None
+    return {
+        "type": "vertical-stack",
+        "cards": content,
+        "grid_options": {"columns": 12, "rows": "auto"},
+    }
 
 
 def build_dashboard_config(
@@ -302,19 +308,25 @@ def build_dashboard_config(
     )
     pump_rows = [(field(f"pump_{channel}_status"), f"Pump {channel}") for channel in range(1, 6)]
     status_grid = _grid(chip_tiles, 4) if chip_tiles else None
-    # Each desktop column is one independent vertical stack. This avoids the
-    # sections grid aligning System status below the taller right-hand column.
-    live_and_system_panel = _section_group(
+    live_and_system_stack = _vertical_stack(
         status_card,
         stats_card,
         _heading("System status", "mdi:gauge") if status_grid else None,
         status_grid,
     )
-    # Keeping both right-column cards in one section prevents the sections grid
-    # from reserving empty space beneath the shorter nutrient card.
-    reserves_and_pumps_panel = _section_group(nutrient_card, _pumps(pump_rows))
+    reserves_and_pumps_stack = _vertical_stack(nutrient_card, _pumps(pump_rows))
 
-    glance_sections = _cards(live_and_system_panel, reserves_and_pumps_panel)
+    # One two-column-spanning section avoids the Z-grid's shared row heights.
+    # Each 12-column vertical stack occupies one desktop column; Home Assistant
+    # collapses the spanning section and stacks both cards on narrow screens.
+    glance_stacks = _cards(live_and_system_stack, reserves_and_pumps_stack)
+    if len(glance_stacks) == 1:
+        glance_stacks[0]["grid_options"]["columns"] = "full"
+    glance_sections = (
+        [{"type": "grid", "column_span": 2, "cards": glance_stacks}]
+        if glance_stacks
+        else []
+    )
 
     # ---- Details ------------------------------------------------------------
     detail_sections = _cards(

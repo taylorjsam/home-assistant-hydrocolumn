@@ -110,18 +110,28 @@ def test_dashboard_uses_resolved_renamed_entities_and_valid_yaml() -> None:
     assert "custom:hydrocolumn-status" in custom_types
     assert "custom:hydrocolumn-pumps" in custom_types
 
-    # Nutrient reserves and dosing pumps share one section so the sections view
-    # cannot create a tall empty row between them. Live metrics and controls are
-    # likewise one independent left-column stack.
-    assert len(at_a_glance["sections"]) == 2
-    left_column_types = [card["type"] for card in at_a_glance["sections"][0]["cards"]]
+    # One spanning section contains two independent vertical stacks. This avoids
+    # the Sections Z-grid synchronizing their row heights on desktop while still
+    # collapsing cleanly to one column on mobile.
+    assert len(at_a_glance["sections"]) == 1
+    glance_section = at_a_glance["sections"][0]
+    assert glance_section["column_span"] == 2
+    assert [card["type"] for card in glance_section["cards"]] == [
+        "vertical-stack",
+        "vertical-stack",
+    ]
+    assert all(
+        card["grid_options"] == {"columns": 12, "rows": "auto"}
+        for card in glance_section["cards"]
+    )
+    left_column_types = [card["type"] for card in glance_section["cards"][0]["cards"]]
     assert left_column_types == [
         "custom:hydrocolumn-status",
         "custom:hydrocolumn-stats",
         "heading",
         "grid",
     ]
-    right_column_types = [card["type"] for card in at_a_glance["sections"][1]["cards"]]
+    right_column_types = [card["type"] for card in glance_section["cards"][1]["cards"]]
     assert right_column_types == ["custom:hydrocolumn-bars", "custom:hydrocolumn-pumps"]
 
     confirmations = [
