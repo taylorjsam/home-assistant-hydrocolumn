@@ -86,10 +86,10 @@ def server_context(authority, hostname, tmp_path):
     return context
 
 
-@pytest.mark.enable_socket
 async def test_https_by_ip_checks_issuer_and_hostname_before_credentials(
-    hass, ca, authority, tmp_path, status_payload
+    hass, socket_enabled, ca, authority, tmp_path, status_payload
 ):
+    """Use HA's socket fixture to start a loopback-only TLS test server."""
     received = []
     # asyncio debug mode reports deliberately rejected handshakes on the
     # server as unhandled transport errors. The client still checks each failure.

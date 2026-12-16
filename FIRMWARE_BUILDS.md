@@ -19,6 +19,13 @@ release notes.
 - If a secret is discovered, rotate it and assess repository history; removing
   it from this file alone is not remediation.
 
+## 0.1.0b5 - 2026-12-16
+
+### Fixed
+
+- Made the automated HTTPS verification test work on Linux runners.
+  Controller behavior is unchanged.
+
 ## 0.1.0b4 - 2026-12-16
 
 ### Changed
