@@ -16,10 +16,15 @@ def test_manifest_and_package_versions_match() -> None:
 
     manifest = json.loads((ROOT / "custom_components" / DOMAIN / "manifest.json").read_text())
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    lock = tomllib.loads((ROOT / "uv.lock").read_text())
     hacs = json.loads((ROOT / "hacs.json").read_text())
     build_log = (ROOT / "FIRMWARE_BUILDS.md").read_text()
 
-    assert manifest["version"] == project["project"]["version"] == "0.1.0b3"
+    assert manifest["version"] == project["project"]["version"] == "0.1.0b5"
+    assert [p["version"] for p in lock["package"] if p["name"] == project["project"]["name"]] == [
+        manifest["version"]
+    ]
+    assert manifest["zeroconf"][0]["type"] == "_https._tcp.local."
     assert f"## {manifest['version']} - " in build_log
     assert manifest["iot_class"] == "local_polling"
     assert manifest["config_flow"] is True

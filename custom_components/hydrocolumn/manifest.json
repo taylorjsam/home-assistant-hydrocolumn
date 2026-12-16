@@ -8,10 +8,10 @@
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/taylorjsam/home-assistant-hydrocolumn/issues",
-  "version": "0.1.0b3",
+  "version": "0.1.0b5",
   "zeroconf": [
     {
-      "type": "_http._tcp.local.",
+      "type": "_https._tcp.local.",
       "properties": {
         "id": "hydrocolumn-*"
       }

@@ -1020,7 +1020,7 @@ wheels = [
 
 [[package]]
 name = "home-assistant-hydrocolumn"
-version = "0.1.0b3"
+version = "0.1.0b5"
 source = { virtual = "." }
 
 [package.dev-dependencies]

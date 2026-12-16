@@ -63,13 +63,26 @@ class FailingSession:
         raise OSError("Cannot connect to host 192.0.2.42:80")
 
 
+def make_client(session, ca):
+    return HydroColumnApiClient(
+        session,
+        "https://controller.test",
+        "secret-token",
+        context=ca.client_context(),
+        hostname=ca.hostname,
+        lock=asyncio.Lock(),
+    )
+
+
 def test_normalize_base_url() -> None:
-    assert normalize_base_url("hydrocolumn-f61b44.local/") == ("http://hydrocolumn-f61b44.local")
+    assert normalize_base_url("hydrocolumn-f61b44.local/") == "https://hydrocolumn-f61b44.local"
     assert normalize_base_url("https://example.test:8443") == "https://example.test:8443"
     with pytest.raises(ValueError):
-        normalize_base_url("http://user:pass@example.test")
+        normalize_base_url("https://user:pass@example.test")
     with pytest.raises(ValueError):
-        normalize_base_url("http://example.test/controller")
+        normalize_base_url("https://example.test/controller")
+    with pytest.raises(ValueError):
+        normalize_base_url("http://example.test")
 
 
 def test_required_firmware_contract(status_payload) -> None:
@@ -80,39 +93,42 @@ def test_required_firmware_contract(status_payload) -> None:
 
 
 @pytest.mark.asyncio
-async def test_api_key_and_partial_switch_body(status_payload) -> None:
+async def test_api_key_and_partial_switch_body(ca) -> None:
     session = FakeSession([(200, {"ok": True})])
-    client = HydroColumnApiClient(session, "http://controller.test", "secret-token")
+    client = make_client(session, ca)
     await client.async_set_boolean("battery_backup_mode", True)
     call = session.calls[0]
     assert call["headers"][API_KEY_HEADER] == "secret-token"
+    assert call["url"] == "https://controller.test/api/config"
+    assert call["ssl"].check_hostname
+    assert call["server_hostname"] == ca.hostname
     assert call["json"] == {"battery_backup_mode": True}
     assert call["allow_redirects"] is False
     assert "mqtt" not in call["url"]
 
 
 @pytest.mark.asyncio
-async def test_requests_are_serialized(status_payload) -> None:
+async def test_requests_are_serialized(status_payload, ca) -> None:
     session = FakeSession([(200, status_payload), (200, status_payload)])
-    client = HydroColumnApiClient(session, "http://controller.test", "secret-token")
+    client = make_client(session, ca)
     await asyncio.gather(client.async_get_status(), client.async_get_status())
     assert session.max_active == 1
 
 
 @pytest.mark.asyncio
-async def test_authentication_failure() -> None:
+async def test_authentication_failure(ca) -> None:
     session = FakeSession([(401, {"ok": False, "error": "auth_required"})])
-    client = HydroColumnApiClient(session, "http://controller.test", "bad-token")
+    client = make_client(session, ca)
     with pytest.raises(HydroColumnAuthError):
         await client.async_get_status()
 
 
 @pytest.mark.asyncio
-async def test_controller_conflict_is_preserved() -> None:
+async def test_controller_conflict_is_preserved(ca) -> None:
     """Controller safety rejections retain their status and user-facing message."""
 
     session = FakeSession([(409, {"ok": False, "error": "circulation safety lock"})])
-    client = HydroColumnApiClient(session, "http://controller.test", "token")
+    client = make_client(session, ca)
     with pytest.raises(HydroColumnRequestError) as raised:
         await client.async_set_boolean("nutrient_dosing_enabled", True)
     assert raised.value.status == 409
@@ -120,12 +136,10 @@ async def test_controller_conflict_is_preserved() -> None:
 
 
 @pytest.mark.asyncio
-async def test_transport_failure_does_not_expose_network_identifier() -> None:
+async def test_transport_failure_does_not_expose_network_identifier(ca) -> None:
     """Transport details and their exception chain never reach HA logs."""
 
-    client = HydroColumnApiClient(
-        FailingSession(), "http://controller.test", "secret-token"
-    )
+    client = make_client(FailingSession(), ca)
 
     with pytest.raises(HydroColumnConnectionError) as raised:
         await client.async_get_sensors()

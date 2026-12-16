@@ -9,6 +9,7 @@ MANUFACTURER = "VerdureIQ"
 MODEL = "HydroColumn-4"
 
 CONF_BASE_URL = "base_url"
+CONF_CA_CERT = "ca_certificate"
 CONF_API_KEY = "api_key"
 CONF_DEVICE_ID = "device_id"
 CONF_SCAN_INTERVAL = "scan_interval_seconds"
@@ -28,7 +29,7 @@ REQUIRED_STATUS_FIELDS = {
     "ph_dosing_enabled",
     "battery_backup_mode",
 }
-MINIMUM_FIRMWARE = "v0.1.253-b"
+MINIMUM_FIRMWARE = "v0.1.264-b"
 
 SOLUTION_ROLES = (
     ("micro", "Micro"),
