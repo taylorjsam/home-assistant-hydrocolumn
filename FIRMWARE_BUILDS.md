@@ -19,6 +19,14 @@ release notes.
 - If a secret is discovered, rotate it and assess repository history; removing
   it from this file alone is not remediation.
 
+## 0.1.0b4 - 2026-12-16
+
+### Changed
+
+- Added secure controller discovery and automatic certificate setup. Update
+  controller firmware to `v0.1.264-b` or later and confirm the fingerprint
+  in Home Assistant once to reconnect an existing installation.
+
 ## 0.1.0b3 - 2026-08-07
 
 ### Added

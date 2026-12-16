@@ -10,21 +10,23 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.hydrocolumn.const import (
     CONF_API_KEY,
     CONF_BASE_URL,
+    CONF_CA_CERT,
     CONF_DEVICE_ID,
     DOMAIN,
 )
 
 
-async def test_entry_setup_creates_entities_from_api_key_only(
-    hass, status_payload, sensors_payload, config_payload, usage_payload
+async def test_verified_entry_setup_creates_entities(
+    hass, ca, status_payload, sensors_payload, config_payload, usage_payload
 ) -> None:
-    """An address and API key set up every platform without web credentials."""
+    """A verified entry sets up every platform without web credentials."""
 
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id="hydrocolumn-f61b44",
         data={
-            CONF_BASE_URL: "http://192.0.2.42",
+            CONF_BASE_URL: "https://192.0.2.42",
+            CONF_CA_CERT: ca.pem,
             CONF_API_KEY: "permanent-token",
             CONF_DEVICE_ID: "hydrocolumn-f61b44",
         },

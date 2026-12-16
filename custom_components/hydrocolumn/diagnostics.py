@@ -6,12 +6,15 @@ from dataclasses import asdict
 
 from homeassistant.components.diagnostics import async_redact_data
 
-from .const import CONF_API_KEY, CONF_BASE_URL, CONF_DEVICE_ID, CONF_SCAN_INTERVAL
+from .const import CONF_API_KEY, CONF_BASE_URL, CONF_CA_CERT, CONF_DEVICE_ID, CONF_SCAN_INTERVAL
 from .models import HydroColumnConfigEntry
 
 TO_REDACT = {
     CONF_API_KEY,
     CONF_BASE_URL,
+    CONF_CA_CERT,
+    "tls_ca_sha256",
+    "tls_certificate_sha256",
     CONF_DEVICE_ID,
     "device_id",
     "device_name",

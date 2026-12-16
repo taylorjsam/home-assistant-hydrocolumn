@@ -18,7 +18,7 @@ destructive controller operations.
 ## Requirements
 
 - Home Assistant 2026.6 or newer
-- HydroColumn firmware `v0.1.253-b` or newer
+- HydroColumn firmware `v0.1.264-b` or newer with LAN HTTPS
 - Home Assistant and the controller able to reach each other on the local network
 - One permanent HydroColumn API token
 
@@ -27,9 +27,10 @@ permanent token such as `Home Assistant`, and copy its 32-character value when i
 is shown. HydroColumn stores only a one-way digest and cannot display the token
 again.
 
-The controller currently serves HTTP on the local LAN. Do not expose it through a
-public tunnel. Prefer a DHCP reservation or local DNS name when `.local` multicast
-does not cross your network or VLAN boundaries.
+Keep the controller on your local network. Home Assistant needs access to
+port 80 to retrieve the public CA certificate during setup and port 443 for
+the HTTPS API. If multicast discovery cannot cross your VLANs, a reserved
+IP address works too.
 
 ## Installation
 
@@ -40,9 +41,17 @@ does not cross your network or VLAN boundaries.
 2. Download **HydroColumn** and restart Home Assistant.
 3. Open **Settings → Devices & services → Add integration**, then select
    **HydroColumn**.
-4. Select the discovered controller or enter its IP address, hostname, or root
-   URL—such as `192.168.1.42` or `hydrocolumn-f61b44.local`—and paste the
-   permanent token. No username or web password is requested.
+4. Select the discovered controller or enter its hostname, IP address, or root
+   HTTPS URL. Home Assistant downloads the public CA certificate automatically.
+5. Compare the entire SHA-256 fingerprint with the **Public CA** fingerprint on
+   the controller's serial console or **Settings → Device certificate** over
+   an already trusted connection. Cancel if they differ.
+6. Confirm the match and enter your permanent API token.
+
+Home Assistant verifies the controller over HTTPS before sending the token.
+The integration saves the confirmed CA with this controller's entry. You don't
+need to copy any files or install certificates system-wide. Routine server
+certificate renewals continue to work under the same CA.
 
 ### Manual
 
@@ -124,6 +133,11 @@ or not registered.
 
 ## Troubleshooting
 
+- **Certificate verification failed:** check the controller address and clock.
+  If the controller generated a new CA, select **Reconfigure** on the existing
+  entry and verify its new fingerprint independently before trusting it.
+- **Certificate download failed:** check that the controller is reachable on
+  port 80 and has finished preparing its certificate.
 - **Invalid authentication:** revoke the old token if appropriate, create a new
   permanent token, and complete the integration's reauthentication flow.
 - **`.local` stopped resolving:** reconfigure the entry with a reserved IP or

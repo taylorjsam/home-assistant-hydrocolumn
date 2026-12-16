@@ -4,50 +4,51 @@
     "step": {
       "user": {
         "title": "Connect to HydroColumn",
-        "description": "Enter the local controller URL and a permanent API token from HydroColumn Settings → API Access. Firmware {minimum_firmware} or newer is required.",
-        "data": {
-          "base_url": "Controller address (IP, hostname, or URL)",
-          "api_key": "API token"
-        }
+        "description": "Enter the controller hostname, IP address or HTTPS URL. Firmware {minimum_firmware} or newer is required.",
+        "data": {"base_url": "Controller address"}
       },
       "zeroconf_confirm": {
         "title": "Set up discovered HydroColumn",
-        "description": "Enter the permanent API token for the discovered controller. Firmware {minimum_firmware} or newer is required.",
-        "data": {
-          "base_url": "Controller address (IP, hostname, or URL)",
-          "api_key": "API token"
-        }
+        "description": "Confirm the controller address to retrieve its public certificate.",
+        "data": {"base_url": "Controller address"}
       },
-      "reauth_confirm": {
-        "title": "Replace HydroColumn API token",
-        "description": "Create or retrieve a permanent token in HydroColumn Settings → API Access and enter it here.",
-        "data": {
-          "api_key": "API token"
-        }
+      "upgrade": {
+        "title": "Connect HydroColumn over HTTPS",
+        "description": "Install controller firmware {minimum_firmware} or newer, then confirm the address. Home Assistant will keep your existing entities and use your saved token after you verify the fingerprint.",
+        "data": {"base_url": "Controller address"}
       },
       "reconfigure": {
         "title": "Reconfigure HydroColumn",
-        "description": "Change the controller URL. Leave the API token blank to keep the current token.",
-        "data": {
-          "base_url": "Controller address (IP, hostname, or URL)",
-          "api_key": "Replacement API token (optional)"
-        }
+        "description": "Confirm the controller address. A changed certificate authority requires a new fingerprint check.",
+        "data": {"base_url": "Controller address"}
+      },
+      "confirm_ca": {
+        "title": "Verify the controller certificate",
+        "description": "Compare this SHA-256 fingerprint with the CA fingerprint on the controller's serial console or in Settings → Device certificate on a trusted connection. Cancel if it differs.\n\n`{fingerprint}`",
+        "data": {"trust_certificate": "The fingerprints match. Trust this controller."}
+      },
+      "token": {
+        "title": "HydroColumn API token",
+        "description": "Use a permanent token from HydroColumn Settings → API Access. When reconfiguring, leave the field blank to keep the saved token.",
+        "data": {"api_key": "API token"}
       }
     },
     "error": {
       "cannot_connect": "Could not connect to the HydroColumn controller.",
+      "cannot_download": "Could not retrieve the public certificate. Check the address, firmware and local network access.",
+      "invalid_certificate": "The controller did not provide a valid HydroColumn root certificate.",
+      "unconfirmed": "Confirm the matching fingerprint to continue, or cancel setup.",
       "invalid_auth": "The controller rejected this API token.",
-      "invalid_url": "Enter the root http or https URL for the controller.",
-      "unsupported_firmware": "This controller firmware does not expose the required Home Assistant API fields.",
-      "wrong_device": "The credentials or address belong to a different HydroColumn controller.",
-      "unknown": "An unexpected error occurred. Check the Home Assistant logs."
+      "invalid_url": "Enter a hostname, IP address or root HTTPS URL.",
+      "unsupported_firmware": "This controller firmware does not expose the required Home Assistant API fields."
     },
     "abort": {
       "already_configured": "This HydroColumn controller is already configured.",
-      "not_hydrocolumn": "The discovered HTTP service was not a HydroColumn controller.",
-      "reauth_successful": "The HydroColumn API token was updated.",
+      "not_hydrocolumn": "The discovered HTTPS service was not a HydroColumn controller.",
+      "reauth_successful": "The HydroColumn connection was verified.",
       "reconfigure_successful": "The HydroColumn connection was updated.",
-      "wrong_device": "The selected controller does not match this configuration entry.",
+      "wrong_device": "The selected controller does not match the expected device.",
+      "certificate_mismatch": "The secure connection could not be verified. Check the controller identity and certificate before starting setup or reconfiguration again.",
       "unknown": "The configuration entry is no longer available."
     }
   },

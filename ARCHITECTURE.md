@@ -16,7 +16,7 @@ runtime has three deliberately separate layers:
 
 ```text
 HydroColumn controller
-  authenticated HTTP API
+  authenticated HTTPS API
         │  one serialized client per config entry
         ▼
 HydroColumnApiClient → HydroColumnCoordinator → HA entities / device registry
@@ -36,7 +36,7 @@ behavior stay intact.
 
 ### Non-negotiable safety and behavior rules
 
-- Use only the controller's authenticated HTTP API with `X-Hydro-Key`. Do not
+- Use only the controller's authenticated HTTPS API with `X-Hydro-Key`. Do not
   add MQTT, Digest authentication, or a second controller transport.
 - Never log, export, diagnose, commit, or include in fixtures an API key,
   real controller address, or other live network identifier.
@@ -61,7 +61,7 @@ behavior stay intact.
 | Area | Primary files | Responsibility and change boundary |
 |---|---|---|
 | Integration lifecycle | `__init__.py`, `manifest.json` | Creates the client/coordinator, refreshes first, registers the card module, then forwards entity platforms. `frontend` and `http` are required after-dependencies. |
-| Controller contract | `api.py`, `const.py` | Validates root URLs, applies the API-key header, serializes every request, maps safe errors, and validates the minimum firmware contract. |
+| Controller contract | `api.py`, `const.py`, `tls.py` | Validates HTTPS URLs and device certificates, authenticates requests, serializes API calls and checks required firmware fields. |
 | Setup and options | `config_flow.py`, `translations/en.json` | Manual and Zeroconf setup, reauthentication, reconfiguration, and allowed live-poll interval choices. |
 | Coordinated data | `coordinator.py`, `models.py` | Fetches live and slow data on their separate cadences, keeps slow data when it is temporarily stale, and serializes writes. |
 | Entity model | `entity.py`, `sensor.py`, `binary_sensor.py`, `switch.py`, `button.py` | Stable unique IDs, HA device metadata, monitoring entities, exactly three switches, and the dashboard-export button. |
@@ -77,9 +77,10 @@ behavior stay intact.
 
 ### Setup and identity
 
-1. `config_flow.py` accepts manual setup or a filtered HydroColumn Zeroconf
-   advertisement. It validates the controller by fetching status through the
-   same client used at runtime.
+1. `config_flow.py` accepts manual setup or a filtered `_https._tcp.local.`
+   advertisement. Rediscovery cannot change an existing entry. The flow
+   retrieves the public CA, asks for fingerprint confirmation and validates
+   status through the same HTTPS client used at runtime.
 2. Status must contain the fields declared in `REQUIRED_STATUS_FIELDS` and a
    non-empty immutable controller `device_id`. Missing contract fields are a
    firmware-compatibility failure, not a best-effort setup.
@@ -93,11 +94,26 @@ behavior stay intact.
 Do not derive stable identity from a friendly name, a network address, or an
 entity ID. Friendly names and entity IDs are intentionally mutable.
 
+### Certificate trust
+
+The only plaintext request is the bounded, credential-free download of
+`/certificate.crt` on port 80. Treat the result as untrusted. The firmware
+names the root `<device-id>.local HydroColumn Root CA`. The flow displays
+its SHA-256 fingerprint and retains the same certificate for verification.
+Check the expected device ID from discovery or an existing entry before
+using a saved token. Save the CA only after authenticated status matches.
+
+The entry's TLS context trusts only that CA. The HTTPS client verifies the
+server's DNS name `<device-id>.local` even when routing by IP. Renewed server
+certificates work under the same CA. A changed CA requires explicit confirmation
+through reconfiguration. Token replacement uses existing trust. Entries without
+a CA enter Home Assistant's reauthentication flow before polling can begin.
+Keep CA material and firmware fingerprint fields out of diagnostics.
+
 ### Polling and request serialization
 
-`HydroColumnApiClient` owns an `asyncio.Lock` around each HTTP exchange. This is
-the final serialization boundary, so it covers normal coordinator updates and
-control writes alike.
+`HydroColumnApiClient` shares a per-device `asyncio.Lock` across flow validation,
+coordinator updates and control writes.
 
 | Data group | Normal cadence | Behavior if temporarily unavailable |
 |---|---:|---|
@@ -312,7 +328,7 @@ width, so they work both in a full desktop column and a narrow mobile stack.
 
 ### Add or change read-only controller data
 
-1. Confirm it belongs to the allowed authenticated HTTP contract and does not
+1. Confirm it belongs to the allowed authenticated HTTPS contract and does not
    require a new poll, controller history, or controller log call.
 2. Add safe parsing in the API/coordinator snapshot path; preserve the one
    request lock and slow-data cadence.

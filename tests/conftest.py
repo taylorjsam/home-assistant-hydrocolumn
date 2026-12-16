@@ -3,10 +3,50 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from datetime import UTC, datetime, timedelta
 
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 
 from custom_components.hydrocolumn.models import HydroColumnSnapshot
+from custom_components.hydrocolumn.tls import parse_ca
+
+
+@pytest.fixture
+def authority():
+    """Create an ephemeral root like the firmware's mbedTLS certificate."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name(
+        [
+            x509.NameAttribute(
+                x509.NameOID.COMMON_NAME, "hydrocolumn-f61b44.local HydroColumn Root CA"
+            ),
+            x509.NameAttribute(x509.NameOID.ORGANIZATION_NAME, "VerdureIQ"),
+        ]
+    )
+    now = datetime.now(UTC)
+    certificate = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(days=1))
+        .not_valid_after(now + timedelta(days=365))
+        .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
+        .add_extension(
+            x509.KeyUsage(False, False, False, False, False, True, True, None, None), critical=True
+        )
+        .sign(key, hashes.SHA256())
+    )
+    return certificate, key
+
+
+@pytest.fixture
+def ca(authority):
+    return parse_ca(authority[0].public_bytes(serialization.Encoding.PEM))
 
 
 @pytest.fixture(autouse=True)
