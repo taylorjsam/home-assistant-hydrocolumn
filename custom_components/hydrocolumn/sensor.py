@@ -59,10 +59,23 @@ def _usage_value(section: str, key: str) -> ValueFn:
     return lambda snapshot: value_at(snapshot.usage, section, key)
 
 
+def _control_state(snapshot: HydroColumnSnapshot) -> str | None:
+    """Distinguish legacy firmware from an incomplete supervision report."""
+    if "control_health" not in snapshot.status:
+        return None
+    state = value_at(snapshot.status, "control_health", "state")
+    return state if isinstance(state, str) and state else "unknown"
+
+
 def _controller_status(snapshot: HydroColumnSnapshot) -> str:
     fault = str(snapshot.status.get("fault") or snapshot.sensors.get("fault") or "ok")
     if fault != "ok" or bool(snapshot.sensors.get("water_level_sensor_error")):
         return "fault"
+    control_state = _control_state(snapshot)
+    if control_state in {"stalled", "unsupervised", "recovery"}:
+        return "fault"
+    if control_state not in {None, "running"}:
+        return "warning"
     alerts = snapshot.sensors.get("alerts")
     if isinstance(alerts, list) and alerts:
         return "warning"
@@ -75,6 +88,7 @@ def _controller_attributes(snapshot: HydroColumnSnapshot) -> Mapping[str, Any]:
     alerts = snapshot.sensors.get("alerts")
     return {
         "fault": snapshot.status.get("fault"),
+        "control_state": _control_state(snapshot),
         "active_alerts": alerts if isinstance(alerts, list) else [],
         "config_stale": snapshot.config_stale,
         "usage_stale": snapshot.usage_stale,

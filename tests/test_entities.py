@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, Mock
 
+import pytest
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import PERCENTAGE, UnitOfVolume
 
@@ -67,6 +68,48 @@ def test_null_sensor_is_unavailable(snapshot) -> None:
     entity = HydroColumnSensor(_coordinator(snapshot), _sensor_description("ph"))
     assert entity.native_value is None
     assert entity.available is False
+
+
+@pytest.mark.parametrize(
+    ("state", "expected"),
+    [
+        ("running", "normal"),
+        ("stalled", "fault"),
+        ("unsupervised", "fault"),
+        ("recovery", "fault"),
+        ("stale", "warning"),
+        ("maintenance", "warning"),
+        ("starting", "warning"),
+        ("unrecognized", "warning"),
+    ],
+)
+def test_controller_status_reflects_supervision(snapshot, state, expected) -> None:
+    snapshot.status["control_health"] = {"state": state}
+    entity = HydroColumnSensor(_coordinator(snapshot), _sensor_description("controller_status"))
+    assert entity.native_value == expected
+    assert entity.extra_state_attributes["control_state"] == state
+
+
+@pytest.mark.parametrize("health", [None, {}, "running", {"state": []}])
+def test_malformed_control_health_is_not_normal(snapshot, health) -> None:
+    snapshot.status["control_health"] = health
+    entity = HydroColumnSensor(_coordinator(snapshot), _sensor_description("controller_status"))
+    assert entity.native_value == "warning"
+
+
+def test_controller_health_preserves_existing_priorities(snapshot) -> None:
+    entity = HydroColumnSensor(_coordinator(snapshot), _sensor_description("controller_status"))
+    assert entity.native_value == "normal"  # Older firmware without control_health.
+    snapshot.status["battery_backup_mode"] = True
+    assert entity.native_value == "battery_backup"
+    snapshot.status["control_health"] = {"state": "running"}
+    snapshot.sensors["alerts"] = ["low_water"]
+    assert entity.native_value == "warning"
+    snapshot.status["control_health"]["state"] = "stalled"
+    assert entity.native_value == "fault"
+    snapshot.status["control_health"]["state"] = "stale"
+    snapshot.sensors["water_level_sensor_error"] = True
+    assert entity.native_value == "fault"
 
 
 def test_solution_ids_are_role_owned(snapshot) -> None:

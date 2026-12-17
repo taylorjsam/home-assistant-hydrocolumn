@@ -94,6 +94,12 @@ Primary numerical measurements use Home Assistant device/state classes so
 Recorder can build statistics. Rolling 24-hour aggregates intentionally do not
 claim to be lifetime totals.
 
+On firmware that reports control health, **Controller status** shows a fault
+for a stalled or unsupervised controller or recovery mode. Stale readings,
+startup and maintenance show a warning. Open the entity to see the
+`control_state` attribute. If the controller restarts between the two live
+reads, Home Assistant marks the update unavailable until the next consistent poll.
+
 ## Dashboard export
 
 Press **Export dashboard** on the HydroColumn device. The integration writes a
@@ -148,6 +154,9 @@ or not registered.
 - **A dosing switch was rejected:** HydroColumn may return a conflict while a
   chemistry/pump transaction is active or circulation is safety-locked. Resolve
   the condition and try again; the persisted controller switch is left unchanged.
+- **A switch change could not be confirmed:** the change may already have taken
+  effect. Check the current setting on the controller before retrying. Home
+  Assistant does not automatically repeat the write.
 
 Download integration diagnostics from the device page when opening an issue.
 Credentials and network identifiers are redacted.

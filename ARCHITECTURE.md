@@ -125,6 +125,11 @@ The supported live intervals are defined in `SCAN_INTERVAL_OPTIONS`. Slow
 cadences are fixed. Do not make config/usage calls on every state update merely
 to make a card appear more immediate.
 
+When both live responses report boot IDs, compare `sensors.control_boot_id`
+with `status.control_health.boot_id` before starting slow reads. Reject a
+mismatch as a failed update; let the next scheduled poll recover. Never pair
+pre-restart readings with post-restart status or add a retry loop.
+
 `HydroColumnSnapshot` is the coordinator's single shared view of `sensors`,
 `status`, `config`, and `usage`. Add new response data there first, then add
 entity extraction functions which safely tolerate incomplete dictionaries or
@@ -136,11 +141,15 @@ avoid unsafe response-shape assumptions.
 `api.py` separates authentication, connectivity, request-rejection, and
 unsupported-firmware errors. Connection errors deliberately use generic text;
 they must not expose URLs, addresses, or the underlying transport exception.
+HA logs the coordinator name, so use the integration domain only. Keep raw
+controller rejection text out of poll errors and debug tracebacks.
 
 `HydroColumnCoordinator.async_set_boolean` is the only write path. It takes a
 field from `SWITCH_FIELDS`, holds a separate mutation lock, performs the
-serialized API request, and immediately refreshes before Home Assistant shows
-the resulting state. The switch card never sends controller requests directly:
+serialized API request, and immediately refreshes. HA can retain cached data
+after a failed or skipped refresh. Require a successful new snapshot with the
+exact requested boolean before returning success; never replay a write to
+resolve ambiguous results. The switch card never sends controller requests directly:
 it calls the ordinary Home Assistant `switch` service and receives a normal
 entity update or a visible HA notification on rejection.
 
@@ -176,9 +185,12 @@ Use these patterns when changing entities:
   exactly match `SWITCH_FIELDS` and the allowed API write fields.
 
 The controller status sensor is a derived health state. It considers reported
-faults, water-level sensor errors, alerts, and Battery Backup Mode, and carries
-staleness/alert details as attributes. The dashboard status banner uses that
-derived entity plus the flood binary sensor.
+faults, water-level sensor errors, alerts, and Battery Backup Mode. When
+`status.control_health` is present, expose its state as `control_state`.
+Stalled, unsupervised and recovery states are faults. Other non-running or
+malformed reports are warnings unless a fault takes priority. Older firmware
+without this object keeps the existing status rules. The dashboard banner
+uses this entity plus the flood binary sensor.
 
 ## Dashboard export and responsive layout
 
@@ -290,9 +302,12 @@ the Shadow DOM.
 `HCBase` separates `_entities()` from `_historyEntities()`:
 
 - `_entities()` controls re-rendering when current Home Assistant state changes.
+  Pump rows also track the displayed attributes in `_sigOf()`: a complete
+  dose may occur between two idle readings.
 - `_historyEntities()` opts a card into the Recorder WebSocket request.
-- Recorder responses are cached for two minutes and request a minimal response
-  with no attributes.
+- Request minimal Recorder responses without attributes. Wait two minutes after
+  each completed request, including failures, before requesting history again.
+  Keep cached history and live values visible during that interval.
 
 Only `hydrocolumn-stat`, `hydrocolumn-stats`, and the legacy chart override
 `_historyEntities()`. Nutrient bars, pumps, system status, and switches must

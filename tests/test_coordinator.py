@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from unittest.mock import AsyncMock
 
 import pytest
@@ -111,18 +112,96 @@ async def test_optional_config_failure_retains_cache(
     assert refreshed.usage_stale is False
 
 
-@pytest.mark.asyncio
-async def test_switch_write_triggers_verified_refresh(
-    hass, status_payload, sensors_payload, config_payload, usage_payload
-) -> None:
-    entry = MockConfigEntry(domain=DOMAIN, unique_id="hydrocolumn-f61b44")
+@pytest.fixture
+def coordinator(hass, status_payload, sensors_payload, config_payload, usage_payload):
+    """Exercise the real HA refresh path with only the controller simulated."""
+    entry = MockConfigEntry(domain=DOMAIN, unique_id="synthetic-controller")
     client = FakeClient(sensors_payload, status_payload, config_payload, usage_payload)
-    coordinator = HydroColumnCoordinator(hass, entry, client)
-    coordinator.async_refresh = AsyncMock()
+    return HydroColumnCoordinator(hass, entry, client)
 
-    await coordinator.async_set_boolean("ph_dosing_enabled", True)
-    assert client.set_calls == [("ph_dosing_enabled", True)]
-    coordinator.async_refresh.assert_awaited_once()
+
+async def test_reboot_mid_poll_discards_mixed_snapshot(coordinator) -> None:
+    client = coordinator.client
+    await coordinator.async_refresh()
+    previous = coordinator.data
+    client.calls.clear()
+    client.sensors = {**client.sensors, "control_boot_id": 0}
+    client.status = {**client.status, "control_health": {"boot_id": 1, "state": "running"}}
+    coordinator._next_config_refresh = 0
+    coordinator._next_usage_refresh = 0
+    await coordinator.async_refresh()
+    assert not coordinator.last_update_success
+    assert coordinator.data is previous
+    assert client.calls == ["sensors", "status"]
+
+    client.sensors["control_boot_id"] = 1
+    await coordinator.async_refresh()
+    assert coordinator.last_update_success
+    assert coordinator.data.sensors["control_boot_id"] == 1
+    assert client.calls == ["sensors", "status", "sensors", "status", "config", "usage"]
+
+
+async def test_poll_logs_omit_controller_identity(coordinator, caplog) -> None:
+    client = coordinator.client
+    caplog.set_level(logging.DEBUG, logger="custom_components.hydrocolumn.coordinator")
+    error = HydroColumnRequestError(503, "synthetic-controller busy")
+    client.async_get_sensors = AsyncMock(side_effect=[error, client.sensors])
+    client.async_get_usage = AsyncMock(side_effect=error)
+    await coordinator.async_refresh()
+    assert not coordinator.last_update_success
+    await coordinator.async_refresh()
+    assert coordinator.last_update_success
+    assert coordinator.data.usage_stale
+    assert "synthetic-controller" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("field", "enabled"),
+    [
+        ("ph_dosing_enabled", True),
+        ("nutrient_dosing_enabled", False),
+        ("battery_backup_mode", True),
+    ],
+)
+async def test_switch_write_triggers_verified_refresh(coordinator, field, enabled) -> None:
+    client = coordinator.client
+    client.status[field] = not enabled
+    await coordinator.async_refresh()
+    client.calls.clear()
+    client.status = {**client.status, field: enabled}
+    await coordinator.async_set_boolean(field, enabled)
+    assert client.set_calls == [(field, enabled)]
+    assert client.calls == ["sensors", "status"]
+    assert coordinator.data.status[field] is enabled
+
+
+@pytest.mark.parametrize("actual", [True, None, 0, "false"])
+async def test_switch_requires_exact_boolean_readback(coordinator, actual) -> None:
+    client = coordinator.client
+    client.status["ph_dosing_enabled"] = actual
+    with pytest.raises(HomeAssistantError, match="confirm"):
+        await coordinator.async_set_boolean("ph_dosing_enabled", False)
+    assert client.set_calls == [("ph_dosing_enabled", False)]
+    assert coordinator.data.status["ph_dosing_enabled"] is actual
+
+
+async def test_failed_switch_refresh_cannot_confirm_from_cache(coordinator) -> None:
+    client = coordinator.client
+    await coordinator.async_refresh()
+    assert coordinator.data.status["ph_dosing_enabled"] is False
+    client.async_get_status = AsyncMock(side_effect=HydroColumnConnectionError("offline"))
+    with pytest.raises(HomeAssistantError, match="confirm"):
+        await coordinator.async_set_boolean("ph_dosing_enabled", False)
+    assert not coordinator.last_update_success
+    assert client.set_calls == [("ph_dosing_enabled", False)]
+
+
+async def test_skipped_switch_refresh_cannot_confirm_from_cache(coordinator) -> None:
+    await coordinator.async_refresh()
+    coordinator.async_refresh = AsyncMock()
+    with pytest.raises(HomeAssistantError, match="confirm"):
+        await coordinator.async_set_boolean("battery_backup_mode", False)
+    assert coordinator.client.set_calls == [("battery_backup_mode", False)]
 
 
 @pytest.mark.asyncio

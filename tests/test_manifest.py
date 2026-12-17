@@ -20,7 +20,7 @@ def test_manifest_and_package_versions_match() -> None:
     hacs = json.loads((ROOT / "hacs.json").read_text())
     build_log = (ROOT / "FIRMWARE_BUILDS.md").read_text()
 
-    assert manifest["version"] == project["project"]["version"] == "0.1.0b5"
+    assert manifest["version"] == project["project"]["version"] == "0.1.0b6"
     assert [p["version"] for p in lock["package"] if p["name"] == project["project"]["name"]] == [
         manifest["version"]
     ]

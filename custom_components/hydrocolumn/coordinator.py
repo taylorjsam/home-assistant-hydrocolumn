@@ -24,7 +24,7 @@ from .const import (
     DOMAIN,
     USAGE_REFRESH_INTERVAL,
 )
-from .models import HydroColumnConfigEntry, HydroColumnSnapshot
+from .models import HydroColumnConfigEntry, HydroColumnSnapshot, value_at
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ class HydroColumnCoordinator(DataUpdateCoordinator[HydroColumnSnapshot]):
             hass,
             _LOGGER,
             config_entry=entry,
-            name=f"{DOMAIN}_{entry.unique_id or entry.entry_id}",
+            name=DOMAIN,
             update_interval=timedelta(seconds=scan_seconds),
             always_update=False,
         )
@@ -60,8 +60,18 @@ class HydroColumnCoordinator(DataUpdateCoordinator[HydroColumnSnapshot]):
             status = await self.client.async_get_status()
         except HydroColumnAuthError as err:
             raise ConfigEntryAuthFailed("HydroColumn API key was rejected") from err
+        except HydroColumnRequestError as err:
+            # HA logs UpdateFailed and its traceback. Never include the response body.
+            raise UpdateFailed(f"Controller rejected live poll (HTTP {err.status})") from None
         except HydroColumnApiError as err:
             raise UpdateFailed(str(err)) from err
+
+        # A restart can occur between the two serialized reads. Older firmware
+        # does not supply boot IDs; compare only when both are available.
+        sensor_boot = sensors.get("control_boot_id")
+        status_boot = value_at(status, "control_health", "boot_id")
+        if sensor_boot is not None and status_boot is not None and sensor_boot != status_boot:
+            raise UpdateFailed("Controller restarted during the live poll")
 
         now = monotonic()
         previous = self.data
@@ -76,9 +86,9 @@ class HydroColumnCoordinator(DataUpdateCoordinator[HydroColumnSnapshot]):
                 config_stale = False
             except HydroColumnAuthError as err:
                 raise ConfigEntryAuthFailed("HydroColumn API key was rejected") from err
-            except HydroColumnApiError as err:
+            except HydroColumnApiError:
                 config_stale = True
-                _LOGGER.debug("Retaining cached HydroColumn config: %s", err)
+                _LOGGER.debug("Retaining cached HydroColumn config")
             finally:
                 self._next_config_refresh = now + CONFIG_REFRESH_INTERVAL.total_seconds()
 
@@ -88,9 +98,9 @@ class HydroColumnCoordinator(DataUpdateCoordinator[HydroColumnSnapshot]):
                 usage_stale = False
             except HydroColumnAuthError as err:
                 raise ConfigEntryAuthFailed("HydroColumn API key was rejected") from err
-            except HydroColumnApiError as err:
+            except HydroColumnApiError:
                 usage_stale = True
-                _LOGGER.debug("Retaining cached HydroColumn usage: %s", err)
+                _LOGGER.debug("Retaining cached HydroColumn usage")
             finally:
                 self._next_usage_refresh = now + USAGE_REFRESH_INTERVAL.total_seconds()
 
@@ -115,4 +125,15 @@ class HydroColumnCoordinator(DataUpdateCoordinator[HydroColumnSnapshot]):
                 raise HomeAssistantError(err.message) from err
             except HydroColumnApiError as err:
                 raise HomeAssistantError(str(err)) from err
+            previous = self.data
             await self.async_refresh()
+            # HA retains the previous snapshot on failure and may skip refresh
+            # during shutdown. Neither is evidence that the write took effect.
+            if (
+                not self.last_update_success
+                or self.data is previous
+                or self.data.status.get(field) is not enabled
+            ):
+                raise HomeAssistantError(
+                    "Could not confirm the switch change. Check the controller before retrying."
+                )

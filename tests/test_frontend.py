@@ -133,8 +133,8 @@ def test_card_module_registers_every_exported_custom_card() -> None:
     assert '_nativeType() { return "history-graph"; }' in source
 
 
-def test_bars_card_refreshes_without_recorder_history() -> None:
-    """Bottle levels use live state without creating unused Recorder queries."""
+def _run_card_script(test: str) -> None:
+    """Run the bundled cards under Node with a minimal Lovelace host."""
 
     module = (
         Path(__file__).parents[1]
@@ -145,6 +145,7 @@ def test_bars_card_refreshes_without_recorder_history() -> None:
         pytest.skip("Node.js is required for the Lovelace card lifecycle test")
 
     script = """
+const assert = require("node:assert/strict");
 const registry = new Map();
 global.HTMLElement = class {
   constructor() { this.style = {}; }
@@ -161,7 +162,21 @@ global.customElements = {
 global.window = global;
 global.window.customCards = [];
 require(process.argv[process.argv.length - 1]);
+"""
+    result = subprocess.run(
+        [node, "-e", script + test, str(module)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
 
+    assert result.returncode == 0, result.stderr or result.stdout
+
+
+def test_bars_card_refreshes_without_recorder_history() -> None:
+    """Bottle levels use live state without creating unused Recorder queries."""
+
+    _run_card_script("""
 const Bars = registry.get("hydrocolumn-bars");
 const card = new Bars();
 card.setConfig({ bars: [{ value: "sensor.level", secondary: "sensor.remaining" }] });
@@ -185,15 +200,71 @@ hass.states["sensor.remaining"] = {
 card.hass = hass;
 if (!card._root.innerHTML.includes("15.1 fl oz")) process.exit(4);
 if (historyCalls !== 0) process.exit(5);
-"""
-    result = subprocess.run(
-        [node, "-e", script, str(module)],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
+""")
 
-    assert result.returncode == 0, result.stderr or result.stdout
+
+def test_idle_pump_updates_attributes_without_history() -> None:
+    """A full dose can occur between polls with no observed state change."""
+    _run_card_script("""
+const card = new (registry.get("hydrocolumn-pumps"))();
+card.setConfig({ entities: ["sensor.pump"] });
+const pump = { state: "idle", attributes: { solution_label: "Micro", last_dose_ml: 1 } };
+const hass = {
+  states: { "sensor.pump": pump }, locale: { language: "en" },
+  callWS: () => assert.fail("Pump rows should not need history"),
+};
+card.hass = hass;
+assert.match(card._root.innerHTML, /Micro · last dose 1.0 mL/);
+pump.attributes.last_dose_ml = 2;
+card.hass = hass;
+assert.match(card._root.innerHTML, /Micro · last dose 2.0 mL/);
+pump.attributes.solution_label = "Gro";
+card.hass = hass;
+assert.match(card._root.innerHTML, /Gro · last dose 2.0 mL/);
+pump.attributes.last_dose_ml = null;
+card.hass = hass;
+assert.doesNotMatch(card._root.innerHTML, /last dose/);
+delete hass.states["sensor.pump"];
+card.hass = hass;
+assert.match(card._root.innerHTML, />unavailable</);
+""")
+
+
+def test_history_failures_respect_cache_interval_and_recover() -> None:
+    """Allow live updates but retry failed Recorder calls only after two minutes."""
+    _run_card_script("""
+const card = new (registry.get("hydrocolumn-stats"))();
+card.setConfig({ metrics: [{ entity: "sensor.ec" }] });
+let now = Date.now(), calls = 0;
+Date.now = () => now;
+const hass = {
+  states: { "sensor.ec": { state: "1.0" } }, locale: { language: "en" },
+  callWS: async () => {
+    if (++calls === 1) throw Error("Recorder unavailable");
+    return { "sensor.ec": [{ s: "1.0", lu: now / 1000 }] };
+  },
+};
+const tick = () => new Promise(resolve => setImmediate(resolve));
+(async () => {
+  card.hass = hass;
+  card.hass = hass;
+  await tick();
+  assert.equal(calls, 1);
+  now += 119999;
+  hass.states["sensor.ec"].state = "2.5";
+  card.hass = hass;
+  await tick();
+  assert.equal(calls, 1);
+  assert.match(card._root.innerHTML, />2.5</);
+  now += 1;
+  card.hass = hass;
+  await tick();
+  assert.equal(calls, 2);
+  assert.match(card._root.innerHTML, /24h 1.0–2.5/);
+  card.hass = hass;
+  assert.equal(calls, 2);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+""")
 
 
 def test_switch_card_surfaces_service_rejections() -> None:
