@@ -259,7 +259,7 @@
     constructor() {
       super();
       this._root = this.attachShadow({ mode: "open" });
-      this._cfg = null; this._hass = null; this._hist = {}; this._histAt = 0;
+      this._cfg = null; this._hass = null; this._hist = {}; this._nextHistoryAt = 0;
       this._sig = ""; this._fetching = false; this._dead = false;
     }
     setConfig(cfg) { this._cfg = cfg || {}; applySpacing(this, cfg); this._sig = ""; if (this._hass) this._update(true); }
@@ -290,27 +290,33 @@
       var sig = this._sigOf(), changed = force || sig !== this._sig;
       this._sig = sig;
       var ids = this._historyEntities();
-      if (ids.length && (Date.now() - this._histAt > 120000)) this._fetch(ids, this._hours());
+      if (ids.length && Date.now() >= this._nextHistoryAt) this._fetch(ids, this._hours());
       if (changed) this._render();
     }
-    _fetch(ids, hours) {
+    async _fetch(ids, hours) {
       if (this._fetching || !this._hass.callWS) return;
-      var self = this; self._fetching = true;
+      this._fetching = true;
       var end = new Date(), start = new Date(end.getTime() - hours * 3600 * 1000);
-      self._hass.callWS({
-        type: "history/history_during_period",
-        start_time: start.toISOString(), end_time: end.toISOString(),
-        entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false,
-      }).then(function (res) {
-        self._fetching = false; self._histAt = Date.now();
+      try {
+        var res = await this._hass.callWS({
+          type: "history/history_during_period",
+          start_time: start.toISOString(), end_time: end.toISOString(),
+          entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false,
+        });
         var out = {};
         ids.forEach(function (id) {
           var arr = (res && res[id]) || [];
           out[id] = arr.map(function (p) { return { t: (p.lu || p.lc || 0) * 1000, v: num(p.s) }; }).filter(function (p) { return p.v !== null; });
         });
-        self._hist = out;
-        if (!self._dead) self._render();
-      }).catch(function () { self._fetching = false; });
+        this._hist = out;
+      } catch (_) {
+        // Keep the last history and continue displaying live values.
+        return;
+      } finally {
+        this._fetching = false;
+        this._nextHistoryAt = Date.now() + 120000;
+      }
+      if (!this._dead) this._render();
     }
     _shell(inner, pad) {
       this._root.innerHTML = "<style>" + CSS + "</style><div class='hc" + (pad === false ? "" : " hc-pad") + "'>" + inner + "</div>";
@@ -451,6 +457,13 @@
     setConfig(cfg) { if (!cfg || !Array.isArray(cfg.entities)) throw new Error("hydrocolumn-pumps: 'entities' list is required"); super.setConfig(cfg); }
     getCardSize() { return 1 + Math.ceil(this._cfg.entities.length * 0.7); }
     _entities() { return this._cfg.entities.map(function (item) { return typeof item === "string" ? item : item.entity; }).filter(Boolean); }
+    _sigOf() {
+      // A dose can start and finish between two idle readings.
+      return JSON.stringify(this._entities().map((id) => {
+        var s = this._so(id), attrs = (s && s.attributes) || {};
+        return [id, s && s.state, attrs.friendly_name, attrs.solution_label, attrs.solution, attrs.last_dose_ml];
+      }));
+    }
     _render() {
       var self = this;
       var rows = this._cfg.entities.map(function (item) {

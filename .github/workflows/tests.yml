@@ -2,7 +2,12 @@ name: Tests
 
 on:
   push:
+    branches: [main]
+    tags: ["*"]
   pull_request:
+  schedule:
+    - cron: "23 8 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,11 +16,38 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
+          node-version: "24"
+      - run: node --check custom_components/hydrocolumn/frontend/hydrocolumn-cards.js
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
           enable-cache: true
-      - run: uv sync --dev
-      - run: uv run ruff check .
-      - run: uv run python -m compileall custom_components/hydrocolumn tests
-      - run: uv run pytest
+      - run: uv sync --locked --dev
+      - run: uv run --locked ruff check .
+      - run: uv run --locked python -m compileall custom_components/hydrocolumn tests
+      - run: uv run --locked pytest
+
+      # The HA pytest helper requires an exact Core version and can lag stable.
+      - name: Import integration modules with latest stable Home Assistant
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          uv run --isolated --no-project --refresh-package homeassistant --with homeassistant python - <<'PY'
+          from importlib import import_module
+          from importlib.metadata import version
+          from pkgutil import iter_modules
+          from custom_components import hydrocolumn
+
+          print("Home Assistant", version("homeassistant"))
+          for module in iter_modules(hydrocolumn.__path__, hydrocolumn.__name__ + "."):
+              import_module(module.name)
+          PY
+      - name: Test newest compatible Home Assistant and pytest helper
+        if: "!cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')"
+        run: |
+          uv venv "$RUNNER_TEMP/ha-compat"
+          compat_python="$RUNNER_TEMP/ha-compat/bin/python"
+          uv pip install --python "$compat_python" --group dev --upgrade
+          "$compat_python" -m pytest

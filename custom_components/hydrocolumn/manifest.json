@@ -2,13 +2,14 @@
   "domain": "hydrocolumn",
   "name": "HydroColumn",
   "after_dependencies": ["frontend", "http"],
+  "categories": ["garden_plants"],
   "codeowners": ["@taylorjsam"],
   "config_flow": true,
   "documentation": "https://github.com/taylorjsam/home-assistant-hydrocolumn#readme",
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/taylorjsam/home-assistant-hydrocolumn/issues",
-  "version": "0.1.0b5",
+  "version": "0.1.0b7",
   "zeroconf": [
     {
       "type": "_https._tcp.local.",

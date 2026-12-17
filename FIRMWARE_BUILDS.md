@@ -19,6 +19,24 @@ release notes.
 - If a secret is discovered, rotate it and assess repository history; removing
   it from this file alone is not remediation.
 
+## 0.1.0b7 - 2026-12-16
+
+### Changed
+
+- Listed HydroColumn under Garden & plants and added recurring compatibility
+  checks for newer Home Assistant releases. Controller behavior is unchanged.
+
+## 0.1.0b6 - 2026-12-16
+
+### Fixed
+
+- Show controller health problems and discard readings mixed across a restart.
+- Report when a switch change cannot be confirmed. Check the controller before
+  trying again.
+- Refresh pump details even when the pump stays idle, and limit retries when
+  Home Assistant history is unavailable.
+- Keep controller identifiers out of polling logs.
+
 ## 0.1.0b5 - 2026-12-16
 
 ### Fixed

@@ -125,6 +125,11 @@ The supported live intervals are defined in `SCAN_INTERVAL_OPTIONS`. Slow
 cadences are fixed. Do not make config/usage calls on every state update merely
 to make a card appear more immediate.
 
+When both live responses report boot IDs, compare `sensors.control_boot_id`
+with `status.control_health.boot_id` before starting slow reads. Reject a
+mismatch as a failed update; let the next scheduled poll recover. Never pair
+pre-restart readings with post-restart status or add a retry loop.
+
 `HydroColumnSnapshot` is the coordinator's single shared view of `sensors`,
 `status`, `config`, and `usage`. Add new response data there first, then add
 entity extraction functions which safely tolerate incomplete dictionaries or
@@ -136,11 +141,15 @@ avoid unsafe response-shape assumptions.
 `api.py` separates authentication, connectivity, request-rejection, and
 unsupported-firmware errors. Connection errors deliberately use generic text;
 they must not expose URLs, addresses, or the underlying transport exception.
+HA logs the coordinator name, so use the integration domain only. Keep raw
+controller rejection text out of poll errors and debug tracebacks.
 
 `HydroColumnCoordinator.async_set_boolean` is the only write path. It takes a
 field from `SWITCH_FIELDS`, holds a separate mutation lock, performs the
-serialized API request, and immediately refreshes before Home Assistant shows
-the resulting state. The switch card never sends controller requests directly:
+serialized API request, and immediately refreshes. HA can retain cached data
+after a failed or skipped refresh. Require a successful new snapshot with the
+exact requested boolean before returning success; never replay a write to
+resolve ambiguous results. The switch card never sends controller requests directly:
 it calls the ordinary Home Assistant `switch` service and receives a normal
 entity update or a visible HA notification on rejection.
 
@@ -176,9 +185,12 @@ Use these patterns when changing entities:
   exactly match `SWITCH_FIELDS` and the allowed API write fields.
 
 The controller status sensor is a derived health state. It considers reported
-faults, water-level sensor errors, alerts, and Battery Backup Mode, and carries
-staleness/alert details as attributes. The dashboard status banner uses that
-derived entity plus the flood binary sensor.
+faults, water-level sensor errors, alerts, and Battery Backup Mode. When
+`status.control_health` is present, expose its state as `control_state`.
+Stalled, unsupervised and recovery states are faults. Other non-running or
+malformed reports are warnings unless a fault takes priority. Older firmware
+without this object keeps the existing status rules. The dashboard banner
+uses this entity plus the flood binary sensor.
 
 ## Dashboard export and responsive layout
 
@@ -290,9 +302,12 @@ the Shadow DOM.
 `HCBase` separates `_entities()` from `_historyEntities()`:
 
 - `_entities()` controls re-rendering when current Home Assistant state changes.
+  Pump rows also track the displayed attributes in `_sigOf()`: a complete
+  dose may occur between two idle readings.
 - `_historyEntities()` opts a card into the Recorder WebSocket request.
-- Recorder responses are cached for two minutes and request a minimal response
-  with no attributes.
+- Request minimal Recorder responses without attributes. Wait two minutes after
+  each completed request, including failures, before requesting history again.
+  Keep cached history and live values visible during that interval.
 
 Only `hydrocolumn-stat`, `hydrocolumn-stats`, and the legacy chart override
 `_historyEntities()`. Nutrient bars, pumps, system status, and switches must
@@ -378,25 +393,41 @@ state is refreshed afterward.
 
 ## Tests and validation
 
-Run from the repository root:
+Run from the repository root with Node.js 24 and uv:
 
 ```bash
-uv sync --dev
-uv run ruff check .
-uv run python -m compileall custom_components/hydrocolumn tests
-uv run pytest
+node --check custom_components/hydrocolumn/frontend/hydrocolumn-cards.js
+uv sync --locked --dev
+uv run --locked ruff check .
+uv run --locked python -m compileall custom_components/hydrocolumn tests
+uv run --locked pytest
 ```
 
 The release checklist in `AGENTS.md` additionally requires Hassfest and HACS
 validation before release. Those checks are supplied by the repository's GitHub
 workflows; do not claim they passed locally unless they were actually run.
 
+All three workflows run on pull requests and pushes to `main` and tags. Do
+not enable unrestricted branch pushes as well: that duplicates PR runs.
+The Tests workflow installs Node explicitly and checks the card module before
+pytest, since the local card tests can skip if Node is missing. Use `uv lock`
+when intentionally updating dependencies; CI rejects stale lockfiles.
+
+On Mondays at 08:23 UTC and manual dispatch, Tests also imports every integration
+module against stable Home Assistant, then runs pytest with a separately resolved
+dev environment. The pytest helper pins an exact Home Assistant version which
+may lag stable. Check the install log for the tested pair. These probes leave
+the locked environment and committed dependency versions unchanged.
+
+Dependabot groups GitHub Actions version updates monthly. Review and merge
+them manually, preserving the build-ID workflow and action version comments.
+
 Use focused tests while iterating:
 
 ```bash
-uv run pytest tests/test_dashboard.py
-uv run pytest tests/test_frontend.py
-uv run pytest tests/test_api.py tests/test_coordinator.py
+uv run --locked pytest tests/test_dashboard.py
+uv run --locked pytest tests/test_frontend.py
+uv run --locked pytest tests/test_api.py tests/test_coordinator.py
 ```
 
 For UI work, also validate in a real Home Assistant instance:
