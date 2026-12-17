@@ -1,6 +1,6 @@
 [project]
 name = "home-assistant-hydrocolumn"
-version = "0.1.0b6"
+version = "0.1.0b7"
 description = "Local Home Assistant integration for HydroColumn controllers"
 readme = "README.md"
 requires-python = ">=3.14.2"

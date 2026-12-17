@@ -2,6 +2,8 @@ name: Hassfest
 
 on:
   push:
+    branches: [main]
+    tags: ["*"]
   pull_request:
 
 permissions:
@@ -9,7 +11,8 @@ permissions:
 
 jobs:
   validate:
+    name: Hassfest validation
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: home-assistant/actions/hassfest@master

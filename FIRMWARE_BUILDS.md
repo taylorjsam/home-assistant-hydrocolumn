@@ -19,6 +19,13 @@ release notes.
 - If a secret is discovered, rotate it and assess repository history; removing
   it from this file alone is not remediation.
 
+## 0.1.0b7 - 2026-12-16
+
+### Changed
+
+- Listed HydroColumn under Garden & plants and added recurring compatibility
+  checks for newer Home Assistant releases. Controller behavior is unchanged.
+
 ## 0.1.0b6 - 2026-12-16
 
 ### Fixed

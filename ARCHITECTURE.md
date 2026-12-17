@@ -393,25 +393,41 @@ state is refreshed afterward.
 
 ## Tests and validation
 
-Run from the repository root:
+Run from the repository root with Node.js 24 and uv:
 
 ```bash
-uv sync --dev
-uv run ruff check .
-uv run python -m compileall custom_components/hydrocolumn tests
-uv run pytest
+node --check custom_components/hydrocolumn/frontend/hydrocolumn-cards.js
+uv sync --locked --dev
+uv run --locked ruff check .
+uv run --locked python -m compileall custom_components/hydrocolumn tests
+uv run --locked pytest
 ```
 
 The release checklist in `AGENTS.md` additionally requires Hassfest and HACS
 validation before release. Those checks are supplied by the repository's GitHub
 workflows; do not claim they passed locally unless they were actually run.
 
+All three workflows run on pull requests and pushes to `main` and tags. Do
+not enable unrestricted branch pushes as well: that duplicates PR runs.
+The Tests workflow installs Node explicitly and checks the card module before
+pytest, since the local card tests can skip if Node is missing. Use `uv lock`
+when intentionally updating dependencies; CI rejects stale lockfiles.
+
+On Mondays at 08:23 UTC and manual dispatch, Tests also imports every integration
+module against stable Home Assistant, then runs pytest with a separately resolved
+dev environment. The pytest helper pins an exact Home Assistant version which
+may lag stable. Check the install log for the tested pair. These probes leave
+the locked environment and committed dependency versions unchanged.
+
+Dependabot groups GitHub Actions version updates monthly. Review and merge
+them manually, preserving the build-ID workflow and action version comments.
+
 Use focused tests while iterating:
 
 ```bash
-uv run pytest tests/test_dashboard.py
-uv run pytest tests/test_frontend.py
-uv run pytest tests/test_api.py tests/test_coordinator.py
+uv run --locked pytest tests/test_dashboard.py
+uv run --locked pytest tests/test_frontend.py
+uv run --locked pytest tests/test_api.py tests/test_coordinator.py
 ```
 
 For UI work, also validate in a real Home Assistant instance:

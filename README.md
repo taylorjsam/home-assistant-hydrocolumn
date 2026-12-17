@@ -168,11 +168,19 @@ change playbooks, and release handoff checklist, read the maintainer
 [architecture guide](ARCHITECTURE.md). Build history and the required build-ID
 workflow live in [FIRMWARE_BUILDS.md](FIRMWARE_BUILDS.md).
 
+Use Node.js 24 for the dashboard tests and uv for the locked Python environment.
+Node is not needed on the controller or in Home Assistant.
+
 ```bash
-uv sync --dev
-uv run ruff check .
-uv run python -m compileall custom_components/hydrocolumn tests
-uv run pytest
+node --check custom_components/hydrocolumn/frontend/hydrocolumn-cards.js
+uv sync --locked --dev
+uv run --locked ruff check .
+uv run --locked python -m compileall custom_components/hydrocolumn tests
+uv run --locked pytest
 ```
+
+GitHub runs these checks, Hassfest and HACS on pull requests, pushes to
+`main` and release tags. The **Tests** workflow also checks newer Home
+Assistant releases weekly and can be run manually from GitHub Actions.
 
 Licensed under the [MIT License](LICENSE).
