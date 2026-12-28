@@ -49,5 +49,6 @@ jobs:
         run: |
           uv venv "$RUNNER_TEMP/ha-compat"
           compat_python="$RUNNER_TEMP/ha-compat/bin/python"
-          uv pip install --python "$compat_python" --group dev --upgrade
+          # Remove when the HA pytest helper no longer patches habluetooth.util.recover_adapter (removed in v10).
+          uv pip install --python "$compat_python" --group dev --upgrade "habluetooth==9.0.0"
           "$compat_python" -m pytest
