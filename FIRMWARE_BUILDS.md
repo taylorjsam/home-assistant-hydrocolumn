@@ -19,6 +19,13 @@ release notes.
 - If a secret is discovered, rotate it and assess repository history; removing
   it from this file alone is not remediation.
 
+## 0.1.0b8 - 2026-12-28
+
+### Fixed
+
+- Restored weekly compatibility tests after a test dependency changed.
+  Installed integrations and controller behavior are unaffected.
+
 ## 0.1.0b7 - 2026-12-16
 
 ### Changed
